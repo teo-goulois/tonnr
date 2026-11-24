@@ -147,6 +147,7 @@ export function AdminShell({ account, waiting = 0, wide, children }: AdminShellP
             )}
           </NavLink>
           <NavLink to="/catalogue">{m.nav_catalogue()}</NavLink>
+          <NavLink to="/webcams">{m.nav_webcams()}</NavLink>
           <NavLink to="/instance">{m.nav_instance()}</NavLink>
         </>
       }

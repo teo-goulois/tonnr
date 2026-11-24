@@ -55,6 +55,7 @@ import { useRecentViews } from "./-recents";
 import { usePlaceSearch } from "./-search";
 import { useProfile } from "./-profile";
 import { useReports } from "./-reports";
+import { useAreaWebcams, usePlaceWebcams } from "./-webcams";
 import { useSessions } from "./-sessions";
 import { useSharedList } from "./-shared";
 
@@ -1022,6 +1023,21 @@ function ViewerRoute({ shared }: { shared?: SharedList }) {
     breakId: selectedBreakId,
     status: sessioning.media.status,
   });
+  // Nearby and curated webcams for the break or private spot currently open: decision 082.
+  const webcamTarget = useMemo(
+    () =>
+      selectedBreakId
+        ? { kind: "break" as const, id: selectedBreakId }
+        : selectedSpotId
+          ? { kind: "spot" as const, id: selectedSpotId }
+          : undefined,
+    [selectedBreakId, selectedSpotId],
+  );
+  const webcams = usePlaceWebcams(webcamTarget, session.data?.user.id);
+  const webcamCoverage = useAreaWebcams(
+    bounds,
+    layers.breaks || (spots.data?.length ?? 0) > 0 || listView !== undefined,
+  );
   // Where a new session was is searched among the account's spots and the breaks.
   const sessionSearch = usePlaceSearch({
     isOn: sessioning.open !== null && !sessioning.open.sessionId && !sessioning.open.place,
@@ -1437,6 +1453,8 @@ function ViewerRoute({ shared }: { shared?: SharedList }) {
       search={{ ...searching, isOpen: isSearchOpen, onOpenChange: setIsSearchOpen }}
       sessioning={sessioning}
       reporting={reporting}
+      webcams={webcams}
+      webcamCoverage={webcamCoverage}
       profiling={profiling}
       sessionSearch={sessionSearch}
       alertSearch={{

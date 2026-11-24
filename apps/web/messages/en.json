@@ -2107,5 +2107,19 @@
   "native_window_progress": "How far into the window",
   "native_live_none": "No session in progress.",
   "native_live_start": "Start the session",
-  "native_screen_failed": "This screen couldn't be shown."
+  "native_screen_failed": "This screen couldn't be shown.",
+  "webcams_title": "Webcams",
+  "webcams_live": "Live",
+  "webcams_timelapse": "Timelapse",
+  "webcams_open_source": "Open on {provider}",
+  "webcams_open_fullscreen": "Fullscreen",
+  "webcams_external_heading": "External webcams",
+  "webcams_windy_credit": "Webcams provided by Windy.com",
+  "webcams_distance": "{distance} away",
+  "webcams_load_failed": "This webcam couldn't be loaded.",
+  "map_break_webcam": "With webcam",
+  "sources_group_webcams": "Webcams",
+  "sources_windy_webcams_region": "Worldwide",
+  "sources_windy_webcams_text": "Nearby coastal webcams and their embedded live or timelapse players, fetched on demand when an instance sets its key.",
+  "sources_licence_windy": "Windy API Terms"
 }

@@ -1,6 +1,6 @@
 import { GAUGE, GAUGE_CHIP, GAUGE_RADIUS, gaugeDashes } from "@repo/client/map/markers";
 import { goingTo } from "@repo/client/map/sea";
-import { ArrowUpIcon, BookmarkFillIcon, PinIcon, WaveIcon } from "@repo/ui/icon";
+import { ArrowUpIcon, BookmarkFillIcon, PinIcon, VideoCameraIcon, WaveIcon } from "@repo/ui/icon";
 import { cn } from "@repo/ui/lib/utils";
 import type { ComponentProps, CSSProperties } from "react";
 
@@ -303,6 +303,8 @@ type BreakPillProps = ComponentProps<"span"> & {
   selected?: boolean;
   // A spot of the user's own.
   own?: boolean;
+  // True when an active webcam covers this break or spot: decision 082.
+  hasWebcam?: boolean;
   // The name before the disc, for a pill that has no room after it.
   mirrored?: boolean;
 };
@@ -315,6 +317,7 @@ export function BreakPill({
   name,
   selected = false,
   own = false,
+  hasWebcam = false,
   mirrored = false,
   className,
   ...props
@@ -337,6 +340,12 @@ export function BreakPill({
     >
       <BreakDisc onDark={selected} own={own} />
       <span className="truncate">{name}</span>
+      {hasWebcam && (
+        <VideoCameraIcon
+          aria-hidden
+          className={cn("size-3 shrink-0", selected ? "text-neutral-4" : "text-neutral-7")}
+        />
+      )}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { Switch } from "@repo/ui/components/ui/switch";
-import { ChevronDownIcon, InfoIcon, LayersIcon } from "@repo/ui/icon";
+import { ChevronDownIcon, InfoIcon, LayersIcon, VideoCameraIcon } from "@repo/ui/icon";
 import { cn } from "@repo/ui/lib/utils";
 import { type ReactNode, useId } from "react";
 
@@ -213,6 +213,15 @@ export function MapLegend({
             checked={layers.breaks}
             onCheckedChange={(breaks) => onLayersChange({ ...layers, breaks })}
           >
+            <p className="flex items-center gap-xxs text-xs text-neutral-7">
+              <span
+                aria-hidden
+                className="grid size-4 shrink-0 place-items-center rounded-full border border-neutral-10 bg-neutral-1 text-neutral-10"
+              >
+                <VideoCameraIcon className="size-2.5" />
+              </span>
+              {m.map_break_webcam()}
+            </p>
             {breaksTruncated && <p className="text-xs text-neutral-7">{m.map_zoom_for_all()}</p>}
           </LayerRow>
 

@@ -16,6 +16,7 @@ import {
   storage,
   usage,
   verification,
+  webcams,
 } from "./services";
 
 // The moment the process started, which the migrations may have followed by minutes: the state
@@ -33,6 +34,7 @@ const app = createApp({
   usage,
   forecasts,
   places,
+  webcams,
   verification,
   ideas,
   privateCatalogue,

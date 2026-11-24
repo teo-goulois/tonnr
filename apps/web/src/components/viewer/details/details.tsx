@@ -104,6 +104,8 @@ type ConditionsProps = DetailsProps & {
   // What the place says of itself, for the sentence of the sea now to be judged by. None at a
   // buoy, or at a place whose words are not known yet.
   words?: SeaWords | null;
+  // At a private spot: nearby and linked-break webcams shown below the fold: decision 082.
+  webcams?: ReactNode;
 };
 
 /**
@@ -249,6 +251,7 @@ const Conditions = memo(function Conditions(props: ConditionsProps) {
         </div>
         {/* Drawn at every density: the one place the faces are set against the model. */}
         {props.sizeAgainst}
+        {props.webcams}
         {forecast.isPending || forecast.data ? (
           <Block title={m.page_week()}>
             <DaysAhead
@@ -291,6 +294,8 @@ const Conditions = memo(function Conditions(props: ConditionsProps) {
         )}
         {props.sizeAgainst}
       </div>
+
+      {props.webcams}
 
       {forecast.isPending || forecast.data ? (
         <>
@@ -404,6 +409,8 @@ type DetailsOfProps = PointConditionsProps & {
   nearbyWind?: NearbyWind;
   // At a surf break: how big its waves run against the forecast, or nothing: decision 062.
   sizeAgainst?: ReactNode;
+  // At a private spot: nearby and linked-break webcams shown below the fold: decision 082.
+  webcams?: ReactNode;
   offshoreFrom?: number | null;
   onOpenStation?: (stationId: string) => void;
   // What credits the data.

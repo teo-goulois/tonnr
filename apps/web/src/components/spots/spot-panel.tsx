@@ -1,3 +1,4 @@
+import type { PlaceWebcamsAnswer } from "@repo/client/webcams/types";
 import { Button } from "@repo/ui/components/ui/button";
 import { Skeleton } from "@repo/ui/components/ui/skeleton";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -11,10 +12,13 @@ import { Details, type DetailsTab } from "../viewer/details/details";
 import type { Nearby, NearbyWind } from "../viewer/details/parts";
 import { type PointConditionsProps, Sources } from "../viewer/point-conditions";
 import type { AlertCriteria, Loadable, Spot } from "../viewer/types";
+import { WebcamsSection } from "../webcams/webcams-section";
 import { type SpotDescription, SpotGuide } from "./spot-guide";
 
 type SpotPanelProps = PointConditionsProps & {
   spot: Loadable<Spot>;
+  // Nearby and linked-break webcams for this private spot: decision 082.
+  webcams?: Loadable<PlaceWebcamsAnswer>;
   // The buoy the sea is read on at this spot, and how to open its panel over this one.
   nearby?: Nearby;
   nearbyWind?: NearbyWind;
@@ -41,6 +45,7 @@ type SpotPanelProps = PointConditionsProps & {
 export function SpotPanel({
   now,
   spot,
+  webcams,
   forecast,
   tides,
   extremes,
@@ -90,7 +95,7 @@ export function SpotPanel({
   if (spot.isError) return <p className="text-s text-neutral-7">{m.spot_not_found()}</p>;
 
   return (
-    <div className="grid gap-m">
+    <div className="grid min-w-0 gap-m">
       {/* A spot is saved with a point and a name. The rest is offered, and may wait. */}
       {isNew && found?.isOwner && !isEditing && (
         <div className="edge grid justify-items-start gap-xs rounded-(--radius-s) p-s [--edge-color:var(--neutral-4)]">
@@ -144,6 +149,7 @@ export function SpotPanel({
         offshoreFrom={found?.characteristics?.offshoreDirectionDegrees}
         words={found?.characteristics}
         onOpenStation={onOpenBuoy}
+        webcams={found && <WebcamsSection webcams={webcams} />}
         tab={tab}
         onTabChange={setTab}
         guide={

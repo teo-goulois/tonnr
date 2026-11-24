@@ -58,6 +58,7 @@ import {
   BOLD_FONT,
   BREAK_NAME_ZOOM,
   BREAK_WAVE_ZOOM,
+  BREAK_WEBCAM_ZOOM,
   BUOY_RADIUS,
   BUOY_RING,
   byBreakDisc,
@@ -283,7 +284,7 @@ export function StationMap({
   const surface = colors["neutral-1"];
   const ink = colors["neutral-10"];
   const accent = colors["color-1"];
-  const images = useMemo(() => mapImages(surface), [surface]);
+  const images = useMemo(() => mapImages(surface, ink), [surface, ink]);
   const duration = reduceMotion ? 0 : MOVE_MS;
   // What covers the map now, which a move is always given: Android keeps the room a move was
   // given for the moves after it.
@@ -816,7 +817,14 @@ export function StationMap({
           filter={shown}
           layout={{
             visibility: visible(layers.breaks),
-            "circle-sort-key": ["case", isRecent, 1, 0] as never,
+            "circle-sort-key": [
+              "case",
+              isRecent,
+              2,
+              ["boolean", ["get", "webcam"], false],
+              1,
+              0,
+            ] as never,
           }}
           paint={{
             "circle-radius": byBreakDisc(
@@ -898,6 +906,20 @@ export function StationMap({
             "icon-allow-overlap": true,
           }}
         />
+        <Layer
+          id="spot-webcams"
+          type="symbol"
+          filter={["all", ["boolean", ["get", "webcam"], false], isShown] as never}
+          layout={{
+            "icon-image": IMAGES.webcam,
+            "icon-size": byBreakDisc((disc) =>
+              Math.min(1, Math.max(SPOT_RADIUS, disc.radius) / 9.5),
+            ),
+            "icon-offset": [7, -7],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          }}
+        />
       </GeoJSONSource>
 
       {/* The waves are the layer above the names and the spots, as on the web, so the map places
@@ -924,6 +946,32 @@ export function StationMap({
             BREAK_WAVE_ZOOM,
             0,
             BREAK_WAVE_ZOOM + 0.5,
+            1,
+          ] as never,
+        }}
+      />
+      <Layer
+        id="break-webcams"
+        type="symbol"
+        source="breaks"
+        minzoom={BREAK_WEBCAM_ZOOM}
+        filter={["all", ["boolean", ["get", "webcam"], false], isShown] as never}
+        layout={{
+          visibility: visible(layers.breaks),
+          "icon-image": IMAGES.webcam,
+          "icon-size": byBreakDisc((disc) => Math.max(0.68, Math.min(1, disc.radius / 9.5))),
+          "icon-offset": [7, -7],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        }}
+        paint={{
+          "icon-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            BREAK_WEBCAM_ZOOM,
+            0,
+            BREAK_WEBCAM_ZOOM + 0.75,
             1,
           ] as never,
         }}
@@ -1005,6 +1053,7 @@ export function StationMap({
             name={pinned.name}
             selected
             own={selected?.kind === "spot"}
+            hasWebcam={pinned.hasWebcam}
             mirrored={pillLeft}
             onLayout={(event) => setPillWidth(event.nativeEvent.layout.width)}
           />

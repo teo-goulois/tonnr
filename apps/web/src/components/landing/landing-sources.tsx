@@ -376,6 +376,26 @@ const GROUPS: readonly Group[] = [
       },
     ],
   },
+  {
+    id: "webcams",
+    name: m.sources_group_webcams,
+    color: scaleColor(WAVE_PERIOD_SCALE, 14),
+    icon: <LiveFillDuoIcon />,
+    sources: [
+      {
+        id: "windy-webcams",
+        name: "Windy Webcams",
+        by: "Windy.com",
+        region: m.sources_windy_webcams_region,
+        text: m.sources_windy_webcams_text,
+        licence: {
+          name: m.sources_licence_windy,
+          url: "https://api.windy.com/webcams/docs",
+        },
+        site: "https://www.windy.com",
+      },
+    ],
+  },
 ];
 
 const SOURCES_COLOR = scaleColor(WAVE_HEIGHT_SCALE, 0);

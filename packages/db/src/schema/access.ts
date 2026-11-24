@@ -259,6 +259,9 @@ export const OPERATOR_ACTIONS = [
   "candidate.ignore",
   "candidate.later",
   "candidate.reopen",
+  "webcam.create",
+  "webcam.update",
+  "webcam.delete",
 ] as const;
 
 /**
@@ -284,6 +287,8 @@ export type OperatorChanges = {
   fields?: string[];
   // The candidate of a list that was decided, by its list and its reference.
   candidate?: { list: string; ref: string };
+  // The curated webcam created, updated or deleted by an operator: decision 082.
+  webcamId?: string;
 };
 
 /**

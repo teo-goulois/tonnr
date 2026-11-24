@@ -23,7 +23,7 @@ export const bboxSchema = z
       '"-5.2,47.6,-4.0,48.5". West is greater than east for a box across the antimeridian.',
   );
 
-type Bbox = z.infer<typeof bboxSchema>;
+export type Bbox = z.infer<typeof bboxSchema>;
 
 /** The condition that keeps the rows whose point lies in a box. Undefined for no box. */
 export function inBbox(latitude: AnyPgColumn, longitude: AnyPgColumn, bbox: Bbox | undefined) {

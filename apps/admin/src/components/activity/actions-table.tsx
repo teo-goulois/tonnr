@@ -132,6 +132,12 @@ function sentences(action: OperatorAction, own?: "account"): string[] {
       return [m.action_candidate_later({ ref: action.changes?.candidate?.ref ?? "" })];
     case "candidate.reopen":
       return [m.action_candidate_reopened({ ref: action.changes?.candidate?.ref ?? "" })];
+    case "webcam.create":
+      return [m.action_webcam_created()];
+    case "webcam.update":
+      return [m.action_webcam_updated()];
+    case "webcam.delete":
+      return [m.action_webcam_deleted()];
     // An API of a later version records what this admin has no words for yet.
     default:
       return [m.action_unknown({ action: action.action })];

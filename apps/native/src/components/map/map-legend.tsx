@@ -1,6 +1,6 @@
 import { GAUGE } from "@repo/client/map/markers";
 import { type ScaleStop, WAVE_HEIGHT_SCALE, WIND_SPEED_SCALE } from "@repo/client/sea-scales";
-import { ChevronDownIcon, InfoIcon, LayersIcon } from "@repo/ui/icon";
+import { ChevronDownIcon, InfoIcon, LayersIcon, VideoCameraIcon } from "@repo/ui/icon";
 import { Pressable, ScrollView, View } from "react-native";
 import { useEffect, useState } from "react";
 import Animated, {
@@ -338,6 +338,25 @@ export function MapLegend({
               value={layers.breaks}
               onChange={(breaks) => set({ breaks })}
             >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
+                <View
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: colors["neutral-1"],
+                    borderWidth: 1,
+                    borderColor: colors["neutral-10"],
+                  }}
+                >
+                  <Glyph icon={VideoCameraIcon} size={10} color={colors["neutral-10"]} />
+                </View>
+                <Text size="xs" tone="muted">
+                  {m.map_break_webcam()}
+                </Text>
+              </View>
               {breaksTruncated ? (
                 <Text size="xs" tone="muted">
                   {m.map_zoom_for_all()}

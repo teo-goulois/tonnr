@@ -1,4 +1,10 @@
 import { describeStation, describeWind, type MarkerWords } from "@repo/client/map/markers";
+import {
+  hasWebcamNearby,
+  type PlaceWebcamsAnswer,
+  type WebcamCoverage,
+} from "@repo/client/webcams/types";
+import { WEBCAM_MAP_RADIUS_KM } from "@repo/config/webcams";
 import { seaTimeAt, seaTimes as seaTimesOf } from "@repo/client/map/sea";
 import { LOCATE_ZOOM, PLACE_ZOOM } from "@repo/client/map/view";
 import { Button } from "@repo/ui/components/ui/button";
@@ -238,6 +244,10 @@ type ViewerProps = {
   // The reports of the waves at the break that is open, and the form one is sent from:
   // decision 067.
   reporting: Reporting;
+  // Nearby and curated webcams for the break or private spot currently open: decision 082.
+  webcams?: Loadable<PlaceWebcamsAnswer>;
+  // Active webcam positions in the current map area so markers can show a webcam badge.
+  webcamCoverage?: WebcamCoverage | null;
   // What the account said of itself as a surfer, and the questions it is asked once: decision 063.
   profiling: Profiling;
   // The search that finds where a new alert goes, in a sheet of its own.
@@ -479,6 +489,8 @@ export function Viewer({
   search,
   sessioning,
   reporting,
+  webcams,
+  webcamCoverage = null,
   sessionSearch,
   profiling,
   alertSearch,
@@ -670,35 +682,56 @@ export function Viewer({
   const loadedBreak = selected.found.data;
   const selectedBreak = useMemo<MapBreak | undefined>(() => {
     if (!selectedBreakId) return undefined;
-    const inView = breaks.find((found) => found.id === selectedBreakId);
-    if (inView) return inView;
-    return loadedBreak?.id === selectedBreakId ? loadedBreak : undefined;
-  }, [breaks, selectedBreakId, loadedBreak]);
+    const found =
+      breaks.find((one) => one.id === selectedBreakId) ??
+      (loadedBreak?.id === selectedBreakId ? loadedBreak : undefined);
+    if (!found) return undefined;
+    const existing = "hasWebcam" in found ? found.hasWebcam : undefined;
+    const hasClose = (webcams?.data?.webcams ?? []).some(
+      (cam) => cam.direct || (cam.distanceKm !== null && cam.distanceKm <= WEBCAM_MAP_RADIUS_KM),
+    );
+    const hasWebcam = existing ?? (hasClose || hasWebcamNearby(found, webcamCoverage));
+    return { ...found, hasWebcam };
+  }, [breaks, selectedBreakId, loadedBreak, webcams?.data, webcamCoverage]);
   // The breaks as the map draws them: those looked at last stand out, and are drawn whether
   // they are among those in view or not, since from afar the map is given some of them only. A
   // list shown alone is drawn as it is.
   const mapBreaks = useMemo<MapBreak[]>(() => {
     const looked = recents.filter((recent) => recent.kind === "break");
-    if (listView || looked.length === 0) return breaks;
-    const ids = new Set(looked.map((recent) => recent.id));
-    return [
-      ...breaks.filter((found) => !ids.has(found.id)),
-      ...looked.map(({ id, name, latitude, longitude }) => ({
-        id,
-        name,
-        latitude,
-        longitude,
-        recent: true,
-      })),
-    ];
-  }, [breaks, recents, listView]);
+    const base: MapBreak[] =
+      listView || looked.length === 0
+        ? breaks
+        : (() => {
+            const ids = new Set(looked.map((recent) => recent.id));
+            return [
+              ...breaks.filter((found) => !ids.has(found.id)),
+              ...looked.map(({ id, name, latitude, longitude }) => ({
+                id,
+                name,
+                latitude,
+                longitude,
+                recent: true,
+              })),
+            ];
+          })();
+    if (!webcamCoverage) return base;
+    return base.map((found) =>
+      found.hasWebcam !== undefined
+        ? found
+        : { ...found, hasWebcam: hasWebcamNearby(found, webcamCoverage) },
+    );
+  }, [breaks, recents, listView, webcamCoverage]);
   // The spots as the map draws them, and the selected one, which it draws as it does a break.
   // A spot that is being moved is drawn by its marker alone. A list shown alone has its own
   // spots, which may be someone else's.
-  const mapSpots = useMemo(
-    () => (listView?.spots ?? spots.data ?? []).filter((one) => one.id !== editing?.id),
-    [listView?.spots, spots.data, editing?.id],
-  );
+  const mapSpots = useMemo(() => {
+    const base = (listView?.spots ?? spots.data ?? []).filter((one) => one.id !== editing?.id);
+    if (!webcamCoverage) return base;
+    return base.map((one) => ({
+      ...one,
+      hasWebcam: hasWebcamNearby(one, webcamCoverage),
+    }));
+  }, [listView?.spots, spots.data, editing?.id, webcamCoverage]);
   // The list whose sharing is open, by its id: the dialog follows what the API answers of it.
   const [sharingId, setSharingId] = useState<string>();
   const sharedList = lists.data?.find((list) => list.id === sharingId);
@@ -726,7 +759,16 @@ export function Viewer({
   }, [listView, listPoints, selection]);
   if (!listView && fitted.current) fitted.current = undefined;
   const loadedSpot = selected.spot.data;
-  const selectedSpot = loadedSpot?.id === selectedSpotId ? loadedSpot : undefined;
+  const selectedSpot = useMemo(() => {
+    if (!loadedSpot || loadedSpot.id !== selectedSpotId) return undefined;
+    const hasClose = (webcams?.data?.webcams ?? []).some(
+      (cam) => cam.direct || (cam.distanceKm !== null && cam.distanceKm <= WEBCAM_MAP_RADIUS_KM),
+    );
+    return {
+      ...loadedSpot,
+      hasWebcam: hasClose || hasWebcamNearby(loadedSpot, webcamCoverage),
+    };
+  }, [loadedSpot, selectedSpotId, webcams?.data, webcamCoverage]);
 
   // Whether the panel of what is selected, or of a buoy, is widened on a wide screen, for its
   // week's table: kept in the browser.
@@ -898,6 +940,7 @@ export function Viewer({
           key={drawn.spotId}
           now={now}
           spot={drawn.spot}
+          webcams={webcams}
           forecast={drawn.forecast}
           tides={drawn.tides}
           extremes={drawn.extremes}
@@ -982,6 +1025,7 @@ export function Viewer({
               now={now}
               signedIn={signedIn}
               reports={reporting.here}
+              webcams={webcams}
               offered={reporting.offered !== false && reporting.status?.paused !== true}
               onSend={() =>
                 drawn.found.data &&
@@ -1069,6 +1113,8 @@ export function Viewer({
     guideAsked,
     askGuide,
     reportsAsked,
+    reporting,
+    webcams,
     signedIn,
     sessionsHere,
     beginSession,

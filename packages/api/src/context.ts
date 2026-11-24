@@ -11,6 +11,7 @@ import type { Ideas } from "./ideas";
 import type { Places } from "./places";
 import type { PrivateCatalogue } from "./private-catalogue";
 import type { Usage, Way } from "./usage";
+import type { Webcams } from "./webcams";
 
 export type Context = {
   session: Session | null;
@@ -52,6 +53,8 @@ export type Context = {
   forecasts: Forecasts;
   // The search of places by name, which asks the service the instance names. Decision 030.
   places: Places;
+  // Nearby webcams from Windy Webcams API v3, when the instance holds a key. Decision 082.
+  webcams?: Webcams | undefined;
   // The bucket the photos and the videos are kept in. Left out on an instance that keeps none,
   // which then takes none. Decision 066.
   storage?: Storage | null | undefined;

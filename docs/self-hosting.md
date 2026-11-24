@@ -654,6 +654,17 @@ An instance fetches the wind of Spain's stations only with a key of its own, as 
 - The worker sends AEMET two requests an hour.
 - Show "© AEMET" with a station's data: the API returns it as the station's attribution.
 
+## Surf webcams
+
+Each break and private spot can show curated webcams (managed from `/webcams` in the admin app, or imported in bulk with `pnpm --filter worker run job webcams <file> --write`) alongside nearby coastal webcams from the Windy Webcams API v3 (decision 082).
+
+1. Create a free API key at `api.windy.com/keys` for the **Webcams API v3**.
+2. Set `WINDY_WEBCAMS_API_KEY` in the API's environment (in `apps/server/.env` from a clone, or in Infisical under `/server`).
+3. Restart the API. Without the key, the instance still serves curated webcams stored in Postgres.
+
+- Keep attribution visible ("Webcams provided by Windy.com") whenever Windy webcams are shown; both the web app and the mobile app display it automatically.
+- Providers whose terms forbid framing (GoSurf, Viewsurf, Surfline) are stored strictly as external links (`mode: "link"`).
+
 ## What an instance owes the data providers
 
 The worker calls the providers from your server, each on its schedule, from every few minutes to once an hour. You answer to them for your instance.

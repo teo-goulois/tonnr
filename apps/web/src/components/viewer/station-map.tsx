@@ -50,7 +50,7 @@ import {
   sameMarkers,
 } from "@repo/client/map/markers";
 import { paintSea, SEA_ARROW, SEA_MAX_ZOOM } from "@repo/client/map/sea";
-import { ArrowSymbolUpIcon, PinIcon, WaveIcon } from "@repo/ui/icon";
+import { ArrowSymbolUpIcon, PinIcon, VideoCameraIcon, WaveIcon } from "@repo/ui/icon";
 import { cn } from "@repo/ui/lib/utils";
 
 import { formatNumber } from "@/lib/format";
@@ -102,6 +102,8 @@ export type MapBreak = {
   longitude: number;
   // True for a break the reader looked at lately: it stands out, and is named from afar.
   recent?: boolean;
+  // True when an active webcam covers this break or spot: decision 082.
+  hasWebcam?: boolean;
 };
 
 /** A spot of the user's own: a place they named. */
@@ -183,12 +185,18 @@ const DOT_LAYERS = ["spot-dots", "break-dots", "station-dots", "wind-dots"];
 // finger (`FINGER_REACH`), and has to come closer.
 const MOUSE_REACH = 6;
 // The layers of the surf breaks, which their switch shows and hides together.
-const BREAK_LAYERS = ["break-dots", "break-waves", "break-names", "break-recent-names"];
+const BREAK_LAYERS = [
+  "break-dots",
+  "break-waves",
+  "break-webcams",
+  "break-names",
+  "break-recent-names",
+];
 // A break the reader looked at lately is no smaller than this from afar, and has its name there:
 // they are a few, each somewhere to go back to.
 const RECENT_RADIUS = 4;
 // The layers of the user's own spots.
-const SPOT_LAYERS = ["spot-dots", "spot-pins", "spot-names"];
+const SPOT_LAYERS = ["spot-dots", "spot-pins", "spot-webcams", "spot-names"];
 // A spot's disc is as wide from afar as from near, and wide enough for the pin drawn in it:
 // the spots are few, and each is somewhere to go back to.
 const SPOT_RADIUS = 7;
@@ -215,8 +223,12 @@ const BREAK_DISCS = [
 // The wave is drawn in the disc once it is wide enough to hold it.
 const BREAK_WAVE_ZOOM = 9.75;
 const BREAK_NAME_ZOOM = 9;
+// The webcam badge fades in as soon as individual spots separate along the coast.
+const BREAK_WEBCAM_ZOOM = 8;
 // The wave of a break's disc, as an image of the map: its name and its size.
 const BREAK_WAVE = { image: "break-wave", size: 13 };
+// The mini camera badge tucked at the top-right corner of a break or spot with a webcam.
+const BREAK_WEBCAM = { image: "break-webcam", size: 14 };
 // Where the middle of the visible part is, from the middle of the whole map.
 function visibleCenterOffset(padding: Required<PaddingOptions>): [number, number] {
   return [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2];
@@ -317,7 +329,12 @@ function breakFeatures(breaks: MapBreak[]) {
     features: breaks.map((found) => ({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: [found.longitude, found.latitude] },
-      properties: { id: found.id, name: found.name, recent: found.recent === true },
+      properties: {
+        id: found.id,
+        name: found.name,
+        recent: found.recent === true,
+        webcam: found.hasWebcam === true,
+      },
     })),
   };
 }
@@ -404,6 +421,62 @@ function edgedIconImage(icon: SVGSVGElement, ink: string, edge: string, width: n
       context.stroke(line.path);
     }
   }
+  return { image: context.getImageData(0, 0, size, size), pixelRatio: ratio };
+}
+
+// A circular monochrome badge holding a filled/stroked glyph, for marking spots that have a webcam.
+function webcamBadgeImage(icon: SVGSVGElement, ink: string, surface: string, diameter: number) {
+  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio));
+  const size = diameter * ratio;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  const half = size / 2;
+  const ring = 1.5 * ratio;
+  context.beginPath();
+  context.arc(half, half, half - ring / 2, 0, Math.PI * 2);
+  context.fillStyle = surface;
+  context.fill();
+  context.lineWidth = ring;
+  context.strokeStyle = ink;
+  context.stroke();
+
+  const box = icon.viewBox.baseVal;
+  const glyphSize = size * 0.56;
+  const pad = (size - glyphSize) / 2;
+  context.save();
+  context.translate(pad, pad);
+  context.scale(glyphSize / box.width, glyphSize / box.height);
+  context.fillStyle = ink;
+  context.strokeStyle = ink;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  for (const shape of icon.querySelectorAll("path, polygon, polyline, line")) {
+    const attribute = (name: string) => shape.getAttribute(name) ?? "";
+    let d = attribute("d");
+    if (shape.tagName === "polygon" || shape.tagName === "polyline") {
+      const figures = attribute("points")
+        .trim()
+        .split(/[\s,]+/);
+      d =
+        figures
+          .map((figure, index) => (index % 2 ? ` ${figure}` : `${index ? "L" : "M"}${figure}`))
+          .join("") + (shape.tagName === "polygon" ? "Z" : "");
+    } else if (shape.tagName === "line") {
+      d = `M${attribute("x1")} ${attribute("y1")}L${attribute("x2")} ${attribute("y2")}`;
+    }
+    if (!d) continue;
+    const path = new Path2D(d);
+    if (attribute("fill") !== "none") context.fill(path);
+    if (attribute("stroke") && attribute("stroke") !== "none") {
+      context.lineWidth = Number(attribute("stroke-width")) || 1.5;
+      context.stroke(path);
+    }
+  }
+  context.restore();
   return { image: context.getImageData(0, 0, size, size), pixelRatio: ratio };
 }
 
@@ -523,6 +596,8 @@ export function StationMap({
   const wave = useRef<HTMLSpanElement>(null);
   // And the icon it draws in the disc of a spot.
   const spotPin = useRef<HTMLSpanElement>(null);
+  // And the camera glyph painted into the badge of a spot that has a webcam.
+  const webcamGlyph = useRef<HTMLSpanElement>(null);
   const seaArrow = useRef<HTMLSpanElement>(null);
   // Counts the styles loaded so far. A new style drops every source and layer added to the last.
   const [styleVersion, setStyleVersion] = useState(0);
@@ -835,12 +910,13 @@ export function StationMap({
     // disc, with a wave in it and the break's name beside it.
     const isHovered: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
     const isRecent: ExpressionSpecification = ["boolean", ["get", "recent"], false];
+    const hasWebcam: ExpressionSpecification = ["boolean", ["get", "webcam"], false];
     instance.addLayer({
       id: "break-dots",
       type: "circle",
       source: "breaks",
-      // A break looked at lately is drawn over its neighbours.
-      layout: { "circle-sort-key": ["case", isRecent, 1, 0] },
+      // A break looked at lately is drawn over its neighbours, and webcam spots stay above plain ones.
+      layout: { "circle-sort-key": ["case", isRecent, 2, hasWebcam, 1, 0] },
       paint: {
         // The break the pointer is on stands out from its neighbours, and so does one looked at
         // lately, from afar.
@@ -993,6 +1069,53 @@ export function StationMap({
         ],
       },
     });
+    const cameraIcon = webcamGlyph.current?.querySelector("svg");
+    const webcamDrawn = cameraIcon && webcamBadgeImage(cameraIcon, ink, surface, BREAK_WEBCAM.size);
+    if (webcamDrawn) {
+      if (instance.hasImage(BREAK_WEBCAM.image)) instance.removeImage(BREAK_WEBCAM.image);
+      instance.addImage(BREAK_WEBCAM.image, webcamDrawn.image, {
+        pixelRatio: webcamDrawn.pixelRatio,
+      });
+    }
+    // Spots that have a webcam carry a crisp camera badge tucked on the top-right edge of their disc.
+    instance.addLayer({
+      id: "break-webcams",
+      type: "symbol",
+      source: "breaks",
+      minzoom: BREAK_WEBCAM_ZOOM,
+      filter: hasWebcam,
+      layout: {
+        "icon-image": BREAK_WEBCAM.image,
+        "icon-size": byBreakDisc((disc) => Math.max(0.68, Math.min(1, disc.radius / 9.5))),
+        "icon-offset": [7, -7],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+      paint: {
+        "icon-opacity": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          BREAK_WEBCAM_ZOOM,
+          0,
+          BREAK_WEBCAM_ZOOM + 0.75,
+          1,
+        ],
+      },
+    });
+    instance.addLayer({
+      id: "spot-webcams",
+      type: "symbol",
+      source: "spots",
+      filter: hasWebcam,
+      layout: {
+        "icon-image": BREAK_WEBCAM.image,
+        "icon-size": byBreakDisc((disc) => Math.min(1, Math.max(SPOT_RADIUS, disc.radius) / 9.5)),
+        "icon-offset": [7, -7],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    });
   }, [styleVersion]);
 
   useEffect(() => {
@@ -1035,10 +1158,13 @@ export function StationMap({
     for (const layer of [...BREAK_LAYERS, ...SPOT_LAYERS]) {
       instance.setFilter(
         layer,
-        // The names from afar are those of the breaks looked at lately, and of no other.
+        // The names from afar are those of the breaks looked at lately, and webcam badges stay on
+        // breaks and spots that actually have a webcam.
         layer === "break-recent-names"
           ? ["all", ["boolean", ["get", "recent"], false], isShown]
-          : isShown,
+          : layer === "break-webcams" || layer === "spot-webcams"
+            ? ["all", ["boolean", ["get", "webcam"], false], isShown]
+            : isShown,
       );
     }
     layout();
@@ -1584,6 +1710,7 @@ export function StationMap({
                   name={selectedBreak.name}
                   selected
                   own={selectedIsSpot}
+                  hasWebcam={selectedBreak.hasWebcam}
                   mirrored={selectedOpensLeft}
                 />
               </div>
@@ -1599,6 +1726,7 @@ export function StationMap({
                   <BreakPill
                     className="animate-in duration-(--motion-duration) ease-theme fade-in zoom-in-95 motion-reduce:animate-none"
                     name={hovered.name}
+                    hasWebcam={hovered.hasWebcam}
                   />
                 </div>
               </div>
@@ -1613,6 +1741,9 @@ export function StationMap({
       </span>
       <span ref={spotPin} hidden>
         <PinIcon strokeWidth={2} />
+      </span>
+      <span ref={webcamGlyph} hidden>
+        <VideoCameraIcon />
       </span>
       <span ref={seaArrow} hidden>
         <ArrowSymbolUpIcon strokeWidth={1.5} />

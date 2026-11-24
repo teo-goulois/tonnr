@@ -182,6 +182,9 @@ export const postJson = Effect.fn("postJson")(function* (url: string, query: unk
  * Fetches a JSON document with a single request. For a shared public server that asks its
  * callers to wait half a minute after a refusal: the caller's next scheduled run asks again.
  */
-export const fetchJsonOnce = Effect.fn("fetchJsonOnce")(function* (url: string) {
-  return yield* parseJson(url, yield* fetchBody(url, readText, { retry: false }));
+export const fetchJsonOnce = Effect.fn("fetchJsonOnce")(function* (
+  url: string,
+  headers?: RequestHeaders,
+) {
+  return yield* parseJson(url, yield* fetchBody(url, readText, { retry: false, headers }));
 });

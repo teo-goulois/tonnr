@@ -110,6 +110,9 @@ const ANSWERS_A_KEY = [
   "v1.stations.readings",
   "v1.tides.extremes",
   "v1.tides.timeline",
+  // Webcams at a break, a point, or a spot the caller is allowed to read: decision 082.
+  "v1.webcams.forPlace",
+  "v1.webcams.inArea",
 ];
 // What a person sends from the pages of the web app, a visitor or an account, and no key or
 // link: an idea for whoever makes the product (decision 026). It is named with an account's too.

@@ -1,4 +1,5 @@
 import { seaTimeAt, seaTimes } from "@repo/client/map/sea";
+import { hasWebcamNearby } from "@repo/client/webcams/types";
 import { ListsIcon } from "@repo/ui/icon";
 import type { Station } from "@repo/client/viewer/types";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ import { Spinner } from "heroui-native";
 
 import { listName } from "@/components/lists/items";
 import { useSharedList } from "@/components/lists/use-shared-list";
+import { useAreaWebcams } from "@/components/webcams/use-webcams";
 import { Button } from "@/components/ui/button";
 import { edge } from "@/components/ui/edge";
 import { feel } from "@/components/ui/haptics";
@@ -199,6 +201,10 @@ export function MapScreen() {
   );
   const lists = useQuery(orpc.v1.lists.list.queryOptions({ enabled: signedIn }));
   const spots = useQuery(spotsQuery(signedIn));
+  const webcamCoverage = useAreaWebcams(
+    bbox,
+    view !== null && (layers.breaks || (spots.data?.length ?? 0) > 0 || list !== undefined),
+  );
 
   // A list that was deleted, or that its owner shares no more, gives the whole map back. One the
   // phone kept stands where the network does not reach (decision 080).
@@ -281,11 +287,16 @@ export function MapScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [listStations, layers.wind, wind.data, now, units],
   );
-  const mapBreaks = useMemo(
-    () => withRecents(listBreaks ?? breaks.data?.breaks ?? [], recents, list !== undefined),
-    [listBreaks, breaks.data, recents, list],
-  );
-  const mapSpots = useMemo(() => list?.spots ?? spots.data ?? [], [list, spots.data]);
+  const mapBreaks = useMemo(() => {
+    const base = withRecents(listBreaks ?? breaks.data?.breaks ?? [], recents, list !== undefined);
+    if (!webcamCoverage) return base;
+    return base.map((one) => ({ ...one, hasWebcam: hasWebcamNearby(one, webcamCoverage) }));
+  }, [listBreaks, breaks.data, recents, list, webcamCoverage]);
+  const mapSpots = useMemo(() => {
+    const base = list?.spots ?? spots.data ?? [];
+    if (!webcamCoverage) return base;
+    return base.map((one) => ({ ...one, hasWebcam: hasWebcamNearby(one, webcamCoverage) }));
+  }, [list, spots.data, webcamCoverage]);
 
   // The place a sheet is open on, which the map brings into view and, a break or a spot, draws as
   // a pill: among those drawn, or as its sheet read it, opened by its address or with the breaks

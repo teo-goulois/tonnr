@@ -159,6 +159,10 @@ export default function RootLayout() {
                   name="media/[id]"
                   options={{ presentation: "fullScreenModal", animation: "fade" }}
                 />
+                <Stack.Screen
+                  name="webcam"
+                  options={{ presentation: "fullScreenModal", animation: "fade" }}
+                />
                 {/* Development only: each route sends a build for testers or a store to the map. */}
                 <Stack.Screen
                   name="design-system"

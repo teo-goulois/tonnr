@@ -26,6 +26,7 @@ import { deleteAccountByCommand } from "./deletion";
 import { grantOperator, removeOperator } from "./operators";
 import { pushKeys } from "./push-keys";
 import { reportNoticesDone, tellReports } from "./report-notices";
+import { addWebcamsFile } from "./webcams/command";
 
 // Runs one job once and exits: `pnpm --filter worker run job ndbc`, `... job alerts`,
 // `... job moments`, `... job exposure`, `... job pages`, `... job media`, `... job reports`, or
@@ -48,6 +49,7 @@ const commands = {
   "candidates-remove": removeCandidatesOf,
   operator: grantOperator,
   "operator-remove": removeOperator,
+  webcams: addWebcamsFile,
   // Deletes an account that asked by mail, and revokes its tokens at Apple's where the instance
   // offers Sign in with Apple: decision 071.
   "account-delete": (db: Database, args: string[]) =>

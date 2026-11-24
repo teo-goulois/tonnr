@@ -159,6 +159,11 @@ export function CommandPalette() {
           run: () => void navigate({ to: "/catalogue" }),
         },
         {
+          value: `${m.nav_webcams()} webcams cams gosurf windy youtube skaping`,
+          label: m.nav_webcams(),
+          run: () => void navigate({ to: "/webcams" }),
+        },
+        {
           value: `${m.nav_catalogue()} ${m.catalogue_tab_import()} import candidates queue list book`,
           label: `${m.nav_catalogue()} : ${m.catalogue_tab_import()}`,
           run: () => void navigate({ to: "/catalogue/import" }),

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Loading, Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useAccount } from "@/lib/account";
+import { WebcamsSection } from "@/components/webcams/webcams-section";
 import { useRequireAccount } from "@/lib/require-account";
 import { useTheme } from "@/lib/theme";
 import { useNow } from "@/lib/use-now";
@@ -102,25 +103,28 @@ function BreakReports({ breakId }: { breakId: string }) {
         />
       }
       ListHeaderComponent={
-        <View style={{ gap: space.s, paddingBottom: space.l }}>
-          <Text size="s" tone="muted">
-            {m.reports_intro()}
-          </Text>
-          {signedIn ? (
-            offered ? (
-              <Button
-                variant="secondary"
-                icon={CameraIcon}
-                onPress={send}
-                style={{ alignSelf: "flex-start" }}
-              >
-                {m.report_send()}
-              </Button>
-            ) : null
-          ) : pending ? null : (
-            // Not before the app knows who reads: an account's session is read as the app starts.
-            <AccountPrompt text={m.report_sign_in_prompt()} />
-          )}
+        <View style={{ gap: space.l, paddingBottom: space.l }}>
+          <WebcamsSection kind="break" id={breakId} bleed={space.m} />
+          <View style={{ gap: space.s }}>
+            <Text size="s" tone="muted">
+              {m.reports_intro()}
+            </Text>
+            {signedIn ? (
+              offered ? (
+                <Button
+                  variant="secondary"
+                  icon={CameraIcon}
+                  onPress={send}
+                  style={{ alignSelf: "flex-start" }}
+                >
+                  {m.report_send()}
+                </Button>
+              ) : null
+            ) : pending ? null : (
+              // Not before the app knows who reads: an account's session is read as the app starts.
+              <AccountPrompt text={m.report_sign_in_prompt()} />
+            )}
+          </View>
         </View>
       }
       ListEmptyComponent={

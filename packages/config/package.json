@@ -17,6 +17,7 @@
     "./unread": "./src/unread.ts",
     "./updates": "./src/updates.ts",
     "./username": "./src/username.ts",
+    "./webcams": "./src/webcams.ts",
     "./tsconfig.base.json": "./tsconfig.base.json"
   }
 }

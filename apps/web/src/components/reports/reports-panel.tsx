@@ -1,3 +1,4 @@
+import type { PlaceWebcamsAnswer } from "@repo/client/webcams/types";
 import { isCounted, reportParts } from "@repo/client/reports/parts";
 import { Button } from "@repo/ui/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import { videoLength } from "../sessions/session-media";
 import { sizesWords } from "../sessions/surf-size";
 import { AccountPrompt } from "../viewer/saved-panel";
 import type { Loadable, MediaItem } from "../viewer/types";
+import { WebcamsSection } from "../webcams/webcams-section";
 import { FLAG_REASONS, type FlagReason, type Report, type ReportReason } from "./types";
 
 // The reports of the waves at a break: what accounts showed of it lately, in photos and videos
@@ -273,6 +275,8 @@ type ReportsPanelProps = {
   now: number;
   signedIn: boolean;
   reports: Loadable<Report[]>;
+  // Nearby and curated webcams shown at the top of the break's reports tab: decision 082.
+  webcams?: Loadable<PlaceWebcamsAnswer>;
   // Whether the reader can send one: an instance that keeps no photo takes none.
   offered: boolean;
   onSend: () => void;
@@ -291,6 +295,7 @@ export function ReportsPanel({
   now,
   signedIn,
   reports,
+  webcams,
   offered,
   onSend,
   onSignIn,
@@ -317,7 +322,9 @@ export function ReportsPanel({
   );
 
   return (
-    <div className="grid gap-l">
+    <div className="grid min-w-0 gap-l">
+      <WebcamsSection webcams={webcams} />
+
       <div className="grid justify-items-start gap-s">
         <p className="text-s text-neutral-7">{m.reports_intro()}</p>
         {signedIn ? (

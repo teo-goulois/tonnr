@@ -192,6 +192,12 @@ const V1_PROCEDURES = [
   "usage.series",
   "visitors.get",
   "visitors.update",
+  "webcams.create",
+  "webcams.forPlace",
+  "webcams.inArea",
+  "webcams.list",
+  "webcams.remove",
+  "webcams.update",
 ];
 
 // Every procedure of a router, by its key. A part of the router that is loaded only when it is

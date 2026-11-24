@@ -22,6 +22,8 @@ export type MapPlace = {
   longitude: number;
   // A break the reader looked at lately: it stands out, and is named from afar (decision 042).
   recent?: boolean;
+  // True when an active webcam covers this break or spot: decision 082.
+  hasWebcam?: boolean;
 };
 
 /** What a press on the map can open. */
@@ -31,6 +33,7 @@ export type PlaceKind = "station" | "break" | "spot";
 export const IMAGES = {
   wave: "break-wave",
   pin: "spot-pin",
+  webcam: "break-webcam",
   seaArrow: SEA_ARROW.image,
 } as const;
 
@@ -46,6 +49,10 @@ export const BREAK_DISCS = [
 /** The wave is drawn in the disc once it is wide enough to hold it. */
 export const BREAK_WAVE_ZOOM = 9.75;
 export const BREAK_NAME_ZOOM = 9;
+/** The webcam badge fades in as soon as individual spots separate along the coast. */
+export const BREAK_WEBCAM_ZOOM = 8;
+/** Diameter of the mini camera badge tucked at the top-right edge of a break or spot disc. */
+export const WEBCAM_BADGE = 14;
 /** A break looked at lately is no smaller than this from afar, and has its name there. */
 export const RECENT_RADIUS = 4;
 /** A spot's disc is as wide from afar as from near, and holds its pin. */
@@ -142,7 +149,13 @@ export function placeFeatures(
     features: places.map((place) => ({
       type: "Feature",
       geometry: point(place.longitude, place.latitude),
-      properties: { kind, id: place.id, name: place.name, recent: place.recent === true },
+      properties: {
+        kind,
+        id: place.id,
+        name: place.name,
+        recent: place.recent === true,
+        webcam: place.hasWebcam === true,
+      },
     })),
   };
 }

@@ -5,6 +5,7 @@ import { ForecastPanel } from "@/components/forecast/forecast-panel";
 import { SizeAgainstForecast } from "@/components/forecast/size-against-forecast";
 import { Sources } from "@/components/forecast/sources";
 import { WindDetails } from "@/components/forecast/wind-details";
+import { WebcamsSection } from "@/components/webcams/webcams-section";
 import { Text } from "@/components/ui/text";
 import { formatAgo } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
@@ -175,6 +176,7 @@ export function PlaceForecast({
       >
         {panel}
       </View>
+      {kind === "spot" && spot ? <WebcamsSection kind="spot" id={spot.id} bleed={space.m} /> : null}
     </View>
   );
 }

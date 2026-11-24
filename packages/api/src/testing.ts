@@ -7,6 +7,7 @@ import { Effect } from "effect";
 
 import { createIdeas } from "./ideas";
 import { createPlaces } from "./places";
+import { createWebcams } from "./webcams";
 
 // For the tests of the API and of a program that serves it: forecasts and places with a function
 // in place of the provider, and mail kept in memory. No test asks a provider anything.
@@ -116,6 +117,42 @@ export function testPlaces(answer: unknown = { features: [] }, startsAt = Date.n
   );
   return {
     places,
+    asked,
+    answers: (document: unknown) => {
+      next = document;
+    },
+    at: (time: number) => {
+      now = time;
+    },
+  };
+}
+
+/**
+ * Nearby webcams (Windy Webcams API v3) in a test, asking no external service. Pass `null` for
+ * `apiKey` to simulate an instance without a Windy key.
+ */
+export function testWebcams(
+  answer: unknown = { webcams: [] },
+  options: { apiKey?: string | null; startsAt?: number } = {},
+) {
+  const asked: { url: string; headers?: Readonly<Record<string, string>> }[] = [];
+  let next = answer;
+  let now = options.startsAt ?? Date.now();
+  const webcams = createWebcams(
+    {
+      WINDY_WEBCAMS_API_KEY:
+        options.apiKey === null ? undefined : (options.apiKey ?? "test-windy-key"),
+    },
+    (url, headers) => {
+      asked.push({ url, headers });
+      return typeof next === "number"
+        ? Effect.fail(new UpstreamError({ url, status: next, retryable: false }))
+        : Effect.succeed(next);
+    },
+    () => now,
+  );
+  return {
+    webcams,
     asked,
     answers: (document: unknown) => {
       next = document;

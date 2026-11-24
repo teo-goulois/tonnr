@@ -1,12 +1,12 @@
 import type { ImageEntry } from "@maplibre/maplibre-react-native";
 import { SEA_ARROW } from "@repo/client/map/sea";
-import { ArrowSymbolUpIcon, PinIcon, WaveIcon } from "@repo/ui/icon";
+import { ArrowSymbolUpIcon, PinIcon, VideoCameraIcon, WaveIcon } from "@repo/ui/icon";
 import { AlphaType, ColorType, Skia } from "@shopify/react-native-skia";
 
 import type { GlyphIcon } from "@/components/shared/glyph";
 import { painted } from "@/components/shared/painted-icon";
 
-import { DISC_ICON, IMAGES } from "./features";
+import { DISC_ICON, IMAGES, WEBCAM_BADGE } from "./features";
 import { levelsOf } from "./sea-arrows";
 import { type IconInk, iconSvg } from "./svg-string";
 
@@ -28,14 +28,38 @@ function icon(
   }
 }
 
+function webcamBadge(ink: string, surface: string, diameter: number): ImageEntry | null {
+  try {
+    const inner = Math.round(diameter * 0.56);
+    const pad = (diameter - inner) / 2;
+    const glyphSvg = iconSvg(VideoCameraIcon, { size: inner, inks: [{ color: ink }] });
+    const innerBody = glyphSvg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+    const viewBox = /viewBox="([^"]+)"/.exec(glyphSvg)?.[1] ?? "0 0 20 20";
+    const [, , vbW = "20", vbH = "20"] = viewBox.split(/\s+/);
+    const scaleX = inner / Number(vbW);
+    const scaleY = inner / Number(vbH);
+    const half = diameter / 2;
+    const ring = 1.5;
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${diameter}" height="${diameter}" viewBox="0 0 ${diameter} ${diameter}">` +
+      `<circle cx="${half}" cy="${half}" r="${half - ring / 2}" fill="${surface}" stroke="${ink}" stroke-width="${ring}"/>` +
+      `<g transform="translate(${pad} ${pad}) scale(${scaleX} ${scaleY})">${innerBody}</g>` +
+      `</svg>`;
+    return painted(svg, diameter);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The images of the map, in the theme in force: the wave of a break's disc and the pin of a
- * spot's, in the surface's color, which reads on the ink of their discs.
+ * spot's, in the surface's color, which reads on the ink of their discs, plus the webcam badge.
  */
-export function mapImages(surface: string): Record<string, ImageEntry> {
+export function mapImages(surface: string, ink: string): Record<string, ImageEntry> {
   const entries: [string, ImageEntry | null][] = [
     [IMAGES.wave, icon(WaveIcon, DISC_ICON, [{ color: surface }], { strokeWidth: 2 })],
     [IMAGES.pin, icon(PinIcon, DISC_ICON, [{ color: surface }], { strokeWidth: 2 })],
+    [IMAGES.webcam, webcamBadge(ink, surface, WEBCAM_BADGE)],
     [
       IMAGES.seaArrow,
       icon(

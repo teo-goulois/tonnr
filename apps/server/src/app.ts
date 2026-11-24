@@ -49,6 +49,8 @@ type Services = {
   forecasts: Context["forecasts"];
   // What finds a place by its name.
   places: Context["places"];
+  // Nearby webcams from Windy Webcams API v3, when the instance holds a key. Decision 082.
+  webcams?: Context["webcams"];
   // What sends an account the mail that checks its address.
   verification: Context["verification"];
   // What sends the ideas sent from the landing. Without it, none is sent.
@@ -117,6 +119,7 @@ export function createApp({
   usage,
   forecasts,
   places,
+  webcams,
   verification,
   ideas,
   privateCatalogue,
@@ -312,6 +315,7 @@ export function createApp({
       usage,
       forecasts,
       places,
+      webcams,
       verification,
       ideas,
       privateCatalogue,

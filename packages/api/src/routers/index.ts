@@ -44,6 +44,7 @@ import { stationsRouter } from "./stations";
 import { tidesRouter } from "./tides";
 import { usageRouter } from "./usage";
 import { visitorsRouter } from "./visitors";
+import { webcamsRouter } from "./webcams";
 
 // The API, version 1. Once released it only grows: a breaking change goes in a new version.
 // Every procedure asks who calls: decision 019 says which take a key and which a session,
@@ -99,6 +100,7 @@ export const v1Router = {
   tides: tidesRouter,
   usage: usageRouter,
   visitors: visitorsRouter,
+  webcams: webcamsRouter,
 };
 
 export const appRouter = {

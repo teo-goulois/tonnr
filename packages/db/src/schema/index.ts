@@ -13,3 +13,4 @@ export * from "./catalogue";
 export * from "./profile";
 export * from "./media";
 export * from "./reports";
+export * from "./webcams";

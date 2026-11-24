@@ -7,7 +7,7 @@ import {
 } from "@repo/client/map/markers";
 import { goingTo } from "@repo/client/map/sea";
 import { scaleColor, scaleInk, WAVE_HEIGHT_SCALE, WIND_SPEED_SCALE } from "@repo/client/sea-scales";
-import { ArrowUpIcon, BookmarkFillIcon, PinIcon, WaveIcon } from "@repo/ui/icon";
+import { ArrowUpIcon, BookmarkFillIcon, PinIcon, VideoCameraIcon, WaveIcon } from "@repo/ui/icon";
 import { useEffect, useState } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import Animated, {
@@ -282,6 +282,8 @@ type BreakPillProps = {
   selected?: boolean;
   // A spot of the reader's own.
   own?: boolean;
+  // True when an active webcam covers this break or spot: decision 082.
+  hasWebcam?: boolean;
   // The name before the disc, for a pill that has no room after it.
   mirrored?: boolean;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -296,6 +298,7 @@ export function BreakPill({
   name,
   selected = false,
   own = false,
+  hasWebcam = false,
   mirrored = false,
   onLayout,
 }: BreakPillProps) {
@@ -340,6 +343,13 @@ export function BreakPill({
       >
         {name}
       </Text>
+      {hasWebcam ? (
+        <Glyph
+          icon={VideoCameraIcon}
+          size={12}
+          color={selected ? colors["neutral-4"] : colors["neutral-7"]}
+        />
+      ) : null}
     </View>
   );
 }

@@ -536,6 +536,30 @@ function ReportsSample() {
         now={NOW}
         signedIn
         reports={{ data: REPORTS, isPending: false, isError: false }}
+        webcams={{
+          data: {
+            webcams: [
+              {
+                id: "sample-gosurf",
+                name: "Grande Plage — GoSurf",
+                provider: "gosurf",
+                mode: "link",
+                embedUrl: null,
+                pageUrl: "https://gosurf.fr",
+                sourceUrl: null,
+                sourceName: null,
+                thumbnailUrl: null,
+                live: false,
+                attribution: "GoSurf",
+                distanceKm: 0,
+                direct: true,
+              },
+            ],
+            attribution: { windy: false },
+          },
+          isPending: false,
+          isError: false,
+        }}
         offered
         onSend={() => toast("Send a report")}
         onSignIn={() => {}}
