@@ -1,5 +1,6 @@
 import type { AlertDraft } from "@repo/client/alerts/alert-words";
 import { tideAhead } from "@repo/client/alerts/tide-band";
+import { tideScaleFrom } from "@repo/client/alerts/tide-scale";
 import type { Alert } from "@repo/client/viewer/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -116,6 +117,11 @@ export function useTideAt(place: { latitude: number; longitude: number } | undef
     start.setMinutes(0, 0, 0);
     return { start, end: new Date(start.getTime() + 4 * DAY_MS) };
   }, [watch]);
+  // Sixteen days of extremes cover a full spring–neap cycle for the local height & marnage scale.
+  const turnsSpan = useMemo(
+    () => ({ start: span.start, end: new Date(span.start.getTime() + 16 * DAY_MS) }),
+    [span.start],
+  );
   const point = { latitude: place?.latitude ?? 0, longitude: place?.longitude ?? 0 };
   const quiet = { enabled: place !== undefined, retry: false, meta: { quiet: true } } as const;
   const timeline = useQuery(
@@ -127,7 +133,7 @@ export function useTideAt(place: { latitude: number; longitude: number } | undef
   );
   const turns = useQuery(
     orpc.v1.tides.extremes.queryOptions({
-      input: { ...point, ...span },
+      input: { ...point, ...turnsSpan },
       ...quiet,
       staleTime: HOUR_MS,
     }),
@@ -144,14 +150,16 @@ export function useTideAt(place: { latitude: number; longitude: number } | undef
     [timeline.data, now],
   );
   const extremes = useMemo(() => turns.data?.extremes ?? [], [turns.data]);
+  const tideScale = useMemo(() => tideScaleFrom(extremes), [extremes]);
   return {
     tide,
     extremes,
+    tideScale,
     // Far from every tide station the API answers that none is near.
     hasTide: !timeline.isError && (timeline.data?.timeline.length ?? 0) > 0,
     isPending: timeline.isLoading,
     station: timeline.data?.station,
-    hasCoefficients: extremes.some((one) => one.coefficient != null),
+    hasCoefficients: tideScale.hasCoefficients,
   };
 }
 

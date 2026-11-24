@@ -15,8 +15,8 @@ import {
   weekStateOf,
   withValue,
 } from "@repo/client/alerts/editing";
+import { tideScaleFrom } from "@repo/client/alerts/tide-scale";
 import { MAX_ALTERNATIVES, type Part } from "@repo/conditions/spots/criteria";
-import { COEFFICIENT_BANDS, type CoefficientBand, type TideSegment } from "@repo/config/sea-words";
 import { Button } from "@repo/ui/components/ui/button";
 import {
   Drawer,
@@ -55,7 +55,7 @@ import {
 import { z } from "zod";
 
 import { MorphText } from "@/components/shared/morph-text";
-import { formatHeight, useUnits } from "@/lib/units";
+import { formatHeight, heightIn, metersFrom, useUnits } from "@/lib/units";
 import { holdUnsaved } from "@/lib/unsaved";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { formatNumber } from "@/lib/format";
@@ -70,7 +70,6 @@ import {
   type AlertTrial,
   type Arc,
   type ArcKey,
-  BAND_FIGURES,
   CRITERION_LABELS,
   RANGES,
   type RangeKey,
@@ -95,8 +94,8 @@ import {
   tideWords,
 } from "./alert-words";
 import { CompassDial } from "./compass-dial";
-import { CycleDial } from "./cycle-dial";
 import type { TidePoint } from "./tide-band";
+import { TideCurveControl } from "./tide-curve-control";
 import { type Asked, LiveCount, Week, WeekPreview, type WeekState, weekDays } from "./week-preview";
 
 // An alert as an editor holds it: the parts that can be changed.
@@ -499,12 +498,12 @@ export function AlertEditor({
   const pieces = openPieces(tried, now);
   const held = heldBack(ahead).slice(0, 2);
 
-  // The tide's turns over the days ahead, with their coefficients where the coast has them: how
-  // long the parts of the cycle last, and whether a coefficient can be asked here.
+  // The tide's turns over a full spring–neap cycle (16 days): how long the tide asked lasts,
+  // the spot's local water-height and tidal-range (marnage) scale, and whether coefficients apply.
   const span = useMemo(() => {
     const start = new Date(now - DAY_MS);
     start.setMinutes(0, 0, 0);
-    return { start, end: new Date(start.getTime() + 4 * DAY_MS) };
+    return { start, end: new Date(start.getTime() + 16 * DAY_MS) };
     // The turns of the tide are read again every six hours.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Math.floor(now / (6 * HOUR_MS))]);
@@ -516,7 +515,7 @@ export function AlertEditor({
     }),
   );
   const extremes = useMemo(() => turns.data?.extremes ?? [], [turns.data]);
-  const hasCoefficients = extremes.some((one) => one.coefficient !== null);
+  const tideScale = useMemo(() => tideScaleFrom(extremes), [extremes]);
 
   // The asks of the tide, its own and its others.
   const tideAsks = useMemo(() => tideAsksOf(sent), [sent]);
@@ -684,17 +683,41 @@ export function AlertEditor({
     const ask = tideAt(index);
     const words = tideWords(ask);
     const isSet = asksOfTide(ask);
-    // A height and a way, from before the cycle: the cycle takes their place once it is chosen.
+    // Legacy cycle/coefficient criteria from before water-height & marnage: replaced once chosen.
     const before =
-      isSetRange(ask.tideHeightMeters) || ask.tideTrend !== undefined
-        ? tideWords({ tideHeightMeters: ask.tideHeightMeters, tideTrend: ask.tideTrend })
+      (ask.tideCycle?.length ?? 0) > 0 || (ask.tideCoefficients?.length ?? 0) > 0
+        ? tideWords({ tideCycle: ask.tideCycle, tideCoefficients: ask.tideCoefficients })
         : undefined;
-    const choose = (next: Pick<TideAsk, "tideCycle" | "tideCoefficients">) =>
-      setValue("tide", index, {
-        tideCycle: ask.tideCycle,
-        tideCoefficients: ask.tideCoefficients,
+    const choose = (
+      next: Pick<TideAsk, "tideHeightMeters" | "tideRangeMeters" | "tideTrend">,
+      moving = false,
+    ) => {
+      const merged: TideAsk = {
+        tideHeightMeters: ask.tideHeightMeters,
+        tideRangeMeters: ask.tideRangeMeters,
+        tideTrend: ask.tideTrend,
         ...next,
-      });
+      };
+      setValue("tide", index, asksOfTide(merged) ? merged : undefined, moving);
+    };
+
+    const rangeScale = RANGES.tideRangeMeters;
+    const usualRange: [number, number] = [
+      rangeScale.shown(tideScale.minRange),
+      rangeScale.shown(tideScale.maxRange),
+    ];
+    const rangeEnds = sliderEnds("tideRangeMeters", ask.tideRangeMeters, usualRange);
+    const rangeThumbs = thumbsOf("tideRangeMeters", ask.tideRangeMeters, rangeEnds);
+    const rangeStep = Math.max(
+      rangeScale.step,
+      heightIn(tideScale.step) >= 0.5 ? 0.5 : rangeScale.step,
+    );
+    const coefFrom = tideScale.hasCoefficients
+      ? tideScale.coefAt(metersFrom(rangeThumbs[0]))
+      : null;
+    const coefTo = tideScale.hasCoefficients ? tideScale.coefAt(metersFrom(rangeThumbs[1])) : null;
+    const pressedTrends = ask.tideTrend ? [ask.tideTrend] : [];
+
     return (
       <Slot
         label={m.alert_label_tide()}
@@ -704,40 +727,89 @@ export function AlertEditor({
         onAny={() => setValue("tide", index, undefined)}
         value={{ said: isSet ? words : m.alert_part_any(), long: true }}
       >
-        <CycleDial
-          value={ask.tideCycle ?? []}
-          onChange={(cycle) => choose({ tideCycle: cycle as TideSegment[] })}
+        <TideCurveControl
+          scale={tideScale}
+          value={ask.tideHeightMeters}
+          onChange={(tideHeightMeters, moving) => choose({ tideHeightMeters }, moving)}
         />
         {before && (
           <span className="text-xs text-pretty text-neutral-7">
             {m.alert_tide_before({ words: before })}
           </span>
         )}
-        {hasCoefficients && (
-          <div className="grid gap-xxs">
-            <span className="text-xs text-neutral-7">{m.alert_label_coefficient()}</span>
-            <ToggleGroup
-              multiple
-              variant="outline"
-              size="sm"
-              aria-label={m.alert_label_coefficient()}
-              value={ask.tideCoefficients ?? []}
-              onValueChange={(pressed) =>
-                choose({
-                  tideCoefficients: COEFFICIENT_BANDS.filter((band) =>
-                    (pressed as CoefficientBand[]).includes(band),
-                  ),
-                })
-              }
-            >
-              {COEFFICIENT_BANDS.map((band) => (
-                <ToggleGroupItem key={band} value={band}>
-                  <span className="tabular-nums">{BAND_FIGURES[band]}</span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+        <div className="grid gap-xxs">
+          <div className="flex items-baseline justify-between gap-xs text-xs">
+            <span className="text-neutral-7">{m.alert_label_tide_range()}</span>
+            <span className="font-medium text-neutral-10 tabular-nums">
+              {isSetRange(ask.tideRangeMeters)
+                ? rangeWords("tideRangeMeters", ask.tideRangeMeters)
+                : m.alert_tide_range_any()}
+            </span>
           </div>
-        )}
+          <Slider
+            value={rangeThumbs}
+            min={rangeEnds[0]}
+            max={rangeEnds[1]}
+            step={rangeStep}
+            getAriaLabel={(at) =>
+              at === 0
+                ? m.alert_slider_least({ label: m.alert_label_tide_range() })
+                : m.alert_slider_most({ label: m.alert_label_tide_range() })
+            }
+            getAriaValueText={(_formatted, shown) =>
+              rangeScale.unit(formatNumber(shown, rangeScale.digits))
+            }
+            onValueChange={(next) =>
+              choose(
+                {
+                  tideRangeMeters: rangeAfter(
+                    "tideRangeMeters",
+                    ask.tideRangeMeters,
+                    rangeThumbs,
+                    next as number[],
+                    rangeEnds,
+                  ),
+                },
+                true,
+              )
+            }
+          />
+          <span className="flex items-center justify-between gap-xs text-xs text-neutral-7 tabular-nums">
+            <span>{rangeScale.unit(formatNumber(rangeEnds[0], rangeScale.digits))}</span>
+            {coefFrom !== null && coefTo !== null && (
+              <span className="text-xxs text-neutral-7">
+                {m.alert_tide_coef_approx({ from: String(coefFrom), to: String(coefTo) })}
+              </span>
+            )}
+            <span>{rangeScale.unit(formatNumber(rangeEnds[1], rangeScale.digits))}</span>
+          </span>
+        </div>
+        <div className="grid gap-xxs">
+          <div className="flex items-baseline justify-between gap-xs text-xs">
+            <span className="text-neutral-7">{m.alert_tide_direction()}</span>
+            <span className="text-neutral-7">
+              {ask.tideTrend === "rising"
+                ? m.alert_trend_rising()
+                : ask.tideTrend === "falling"
+                  ? m.alert_trend_falling()
+                  : m.alert_tide_direction_any()}
+            </span>
+          </div>
+          <ToggleGroup
+            multiple
+            variant="outline"
+            size="sm"
+            aria-label={m.alert_tide_direction()}
+            value={pressedTrends}
+            onValueChange={(pressed) => {
+              const list = pressed as ("rising" | "falling")[];
+              choose({ tideTrend: list.length === 1 ? list[0] : undefined });
+            }}
+          >
+            <ToggleGroupItem value="rising">{`↑ ${m.alert_trend_rising()}`}</ToggleGroupItem>
+            <ToggleGroupItem value="falling">{`↓ ${m.alert_trend_falling()}`}</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
       </Slot>
     );
   }

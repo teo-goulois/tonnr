@@ -14,8 +14,8 @@ import { asksOfTide, isSetRange, rangeWords, tideOf, tideWords } from "./words";
 // alert-summary.tsx, draws the line with the arrows of `Bearing`, and a screen reader is given
 // the same line in words, with the directions named in full.
 
-/** A value of the line: words, a sector, or the way the tide goes, after the height it asks. */
-export type LineValue = Value | { trend: "rising" | "falling"; height?: string };
+/** A value of the line: words, a sector, or the way the tide goes, with optional height & range. */
+export type LineValue = Value | { trend: "rising" | "falling"; height?: string; range?: string };
 
 /** The groups of the line, each with its parts, and each part with its values, joined by "or". */
 export function lineGroups(criteria: AlertCriteria): (readonly [string, LineValue[][]])[] {
@@ -27,6 +27,11 @@ export function lineGroups(criteria: AlertCriteria): (readonly [string, LineValu
             trend: ask.tideTrend,
             ...(isSetRange(ask.tideHeightMeters) && {
               height: rangeWords("tideHeightMeters", ask.tideHeightMeters),
+            }),
+            ...(isSetRange(ask.tideRangeMeters) && {
+              range: m.alert_tide_range({
+                range: rangeWords("tideRangeMeters", ask.tideRangeMeters),
+              }),
             }),
           }
         : { text: tideWords(ask) },
@@ -42,7 +47,7 @@ function spokenOf(value: LineValue) {
   if ("text" in value) return value.text;
   if ("arc" in value) return sectorWords(value.arc).spoken;
   const trend = value.trend === "rising" ? m.alert_trend_rising() : m.alert_trend_falling();
-  return value.height === undefined ? trend : `${value.height}, ${trend}`;
+  return [value.height, trend, value.range].filter(Boolean).join(", ");
 }
 
 /** The line in words, for a screen reader. `after` is said last. */

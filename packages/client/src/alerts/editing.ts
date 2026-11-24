@@ -1,4 +1,4 @@
-import { type Part, tideSegmentAt } from "@repo/conditions/spots/criteria";
+import { type Part, tideSegmentAt, tideTrendAt } from "@repo/conditions/spots/criteria";
 import type { TideSegment } from "@repo/config/sea-words";
 
 import type { AlertCriteria, AlertPreview } from "../viewer/types";
@@ -111,22 +111,40 @@ type Extremes = Parameters<typeof tideSegmentAt>[2];
 const QUARTER_MS = 15 * 60 * 1000;
 
 /**
- * How long the parts of the cycle asked last, at their longest over the tide given, to the
- * quarter hour: a window cannot be longer, so a shortest window above it never comes. Null when
- * no part of the cycle is asked, or no run of it is whole in what is given.
+ * How long the tide asked lasts over the tide curve given, to the quarter hour: a window cannot
+ * be longer, so a shortest window above it never comes. Checks water height, trend, and legacy
+ * cycle segments; ignores tidal range and coefficient (which depend on the lunar phase rather
+ * than a single tide). Null when nothing limits the duration within a tide, or no run is whole.
  */
 export function tideLastsOf(
   asks: readonly TideAsk[],
   tide: readonly TidePoint[],
   extremes: Extremes,
 ) {
-  const cycles = asks.flatMap((ask) => (ask.tideCycle ? [ask.tideCycle] : []));
-  if (cycles.length === 0 || tide.length < 2) return null;
+  const timed = asks.filter(
+    (ask) =>
+      (ask.tideCycle && ask.tideCycle.length > 0) ||
+      isSetRange(ask.tideHeightMeters) ||
+      ask.tideTrend !== undefined,
+  );
+  if (timed.length === 0 || tide.length < 2) return null;
   let longest = 0;
   let start: number | null = null;
   for (const point of tide) {
     const segment = tideSegmentAt(point.time, point.value, extremes);
-    const meets = segment !== null && cycles.some((cycle) => cycle.includes(segment));
+    const trend = tideTrendAt(point.time, extremes);
+    const meets = timed.some((ask) => {
+      if (ask.tideCycle && (segment === null || !ask.tideCycle.includes(segment))) return false;
+      if (
+        ask.tideHeightMeters &&
+        ((ask.tideHeightMeters.min !== undefined && point.value < ask.tideHeightMeters.min) ||
+          (ask.tideHeightMeters.max !== undefined && point.value > ask.tideHeightMeters.max))
+      ) {
+        return false;
+      }
+      if (ask.tideTrend && trend !== ask.tideTrend) return false;
+      return true;
+    });
     const at = point.time.getTime();
     if (meets && start === null) start = at;
     if (!meets && start !== null) {
@@ -151,6 +169,8 @@ export type Asked = {
   swell: boolean;
   wind: boolean;
   tide: boolean;
+  tideHeight?: boolean;
+  tideRange?: boolean;
   coefficient: boolean;
 };
 
@@ -159,12 +179,16 @@ export function askedFiguresOf(sent: AlertCriteria): Asked {
   const asks = (key: ValuePart) =>
     [sent[key], ...(sent.or?.[key] ?? [])].some((value) => value !== undefined);
   const tide = tideAsksOf(sent);
+  const tideHeight = tide.some((ask) => isSetRange(ask.tideHeightMeters));
+  const tideRange = tide.some((ask) => isSetRange(ask.tideRangeMeters));
   return {
     waves: asks("waveHeightMeters"),
     period: asks("wavePeakPeriodSeconds"),
     swell: asks("primarySwellHeightMeters"),
     wind: asks("windSpeedMetersPerSecond"),
-    tide: tide.some((ask) => ask.tideCycle || ask.tideHeightMeters || ask.tideTrend !== undefined),
+    tide: tide.some((ask) => ask.tideCycle || (!tideHeight && ask.tideTrend !== undefined)),
+    ...(tideHeight ? { tideHeight: true } : {}),
+    ...(tideRange ? { tideRange: true } : {}),
     coefficient: tide.some((ask) => ask.tideCoefficients),
   };
 }
@@ -237,6 +261,7 @@ export type FigureWriters = {
   swell: (meters: number) => string;
   wind: (metersPerSecond: number) => string;
   segment: (segment: TideSegment) => string;
+  tideRange?: (meters: number) => string;
   coefficient: (value: number) => string;
 };
 
@@ -259,6 +284,7 @@ export function pieceFigures(piece: WeekPiece, asked: Asked, write: FigureWriter
     ),
   ];
   const coefficient = inside.find((hour) => hour.tideCoefficient !== null)?.tideCoefficient;
+  const tideRange = inside.find((hour) => hour.tideRangeMeters != null)?.tideRangeMeters;
   return [
     asked.waves &&
       spread(
@@ -280,11 +306,17 @@ export function pieceFigures(piece: WeekPiece, asked: Asked, write: FigureWriter
         of((hour) => hour.windSpeedMetersPerSecond),
         write.wind,
       ),
+    asked.tideHeight &&
+      spread(
+        of((hour) => hour.tideHeightMeters),
+        write.height,
+      ),
     asked.tide &&
       segments.length > 0 &&
       (segments.length === 1
         ? write.segment(segments[0]!)
         : `${write.segment(segments[0]!)} → ${write.segment(segments.at(-1)!)}`),
+    asked.tideRange && tideRange != null && write.tideRange?.(tideRange),
     asked.coefficient && coefficient != null && write.coefficient(coefficient),
   ].filter((figure): figure is string => typeof figure === "string" && figure !== "");
 }

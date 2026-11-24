@@ -82,6 +82,7 @@ function InlineValue({ value, color }: { value: LineValue; color: string }) {
     <>
       {value.height === undefined ? "" : `${value.height}, `}
       <InlineTrend trend={value.trend} color={color} />
+      {value.range === undefined ? "" : `, ${value.range}`}
     </>
   );
 }

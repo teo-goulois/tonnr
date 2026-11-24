@@ -7,6 +7,7 @@ import { predictTideExtremes, predictTideTimeline } from "../tides/tide-predicti
 import {
   coefficientAt,
   findWindows,
+  tideRangeAt,
   tideSegmentAt,
   tideTrendAt,
   unmetCriteria,
@@ -67,6 +68,7 @@ export const assessSpot = Effect.fn("assessSpot")(function* (
       windSpeedMetersPerSecond: hour.windSpeedMetersPerSecond,
       windDirectionDegrees: hour.windDirectionDegrees,
       tideHeightMeters: tideAt.get(hour.time.getTime()) ?? null,
+      tideRangeMeters: tideRangeAt(hour.time, extremes),
       tideTrend: tideTrendAt(hour.time, extremes),
       tideSegment: tideSegmentAt(hour.time, tideAt.get(hour.time.getTime()) ?? null, extremes),
       tideCoefficient: coefficientAt(hour.time, extremes),

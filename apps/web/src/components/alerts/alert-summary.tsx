@@ -67,7 +67,7 @@ export function ConditionsSummary({
           : [],
       ),
     );
-  // The tide of an alert written before the cycle says its way with an arrow.
+  // The tide with an explicit trend says its way with an arrow.
   const tide = either(
     [tideOf(criteria), ...(criteria.or?.tide ?? [])].filter(asksOfTide).map((ask) =>
       ask.tideTrend && !ask.tideCycle && !ask.tideCoefficients ? (
@@ -75,6 +75,8 @@ export function ConditionsSummary({
           {isSetRange(ask.tideHeightMeters) &&
             `${rangeWords("tideHeightMeters", ask.tideHeightMeters)}, `}
           <TideTrend trend={ask.tideTrend} />
+          {isSetRange(ask.tideRangeMeters) &&
+            `, ${m.alert_tide_range({ range: rangeWords("tideRangeMeters", ask.tideRangeMeters) })}`}
         </>
       ) : (
         tideWords(ask)

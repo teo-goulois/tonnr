@@ -1,5 +1,6 @@
 import type { Part } from "@repo/client/alerts/alert-words";
 import type { TidePoint } from "@repo/client/alerts/tide-band";
+import type { TideScale } from "@repo/client/alerts/tide-scale";
 import type { AlertCriteria, AlertPreview, TideExtremes } from "@repo/client/viewer/types";
 import { useSyncExternalStore } from "react";
 
@@ -28,9 +29,10 @@ export type Writing = {
   week: { count: number | null; days: boolean[] };
   /** The forecast's hour now at the place, for a direction to start around. */
   hourNow: Hour | undefined;
-  /** The tide at the place over the two days ahead, its turns, and whether a coast has it. */
+  /** The tide at the place over the two days ahead, its turns, local scale, and whether a coast has it. */
   tide: TidePoint[];
   extremes: TideExtremes["extremes"];
+  tideScale: TideScale;
   hasTide: boolean;
   /** Whether the coast prints a coefficient on its high waters. */
   hasCoefficients: boolean;

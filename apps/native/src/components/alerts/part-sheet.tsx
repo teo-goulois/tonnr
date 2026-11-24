@@ -10,7 +10,6 @@ import {
   valueAt,
 } from "@repo/client/alerts/editing";
 import { MAX_ALTERNATIVES } from "@repo/conditions/spots/criteria";
-import { COEFFICIENT_BANDS, type TideSegment } from "@repo/config/sea-words";
 import { CirclePlusIcon } from "@repo/ui/icon";
 import { router } from "expo-router";
 import { useEffect, useId, useRef, useState } from "react";
@@ -27,25 +26,27 @@ import { Text } from "@/components/ui/text";
 import { Toggle, ToggleGroup } from "@/components/ui/toggle";
 import { formatNumber } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
-import { useUnits } from "@/lib/units";
+import { heightIn, metersFrom, useUnits } from "@/lib/units";
 import { m } from "@/paraglide/messages";
 
 import { type PartKey, type Writing, readWriting, useWriting } from "./bridge";
 import { Compass } from "./compass";
-import { CycleDial } from "./cycle-dial";
 import { partLabel, partSaid } from "./part-words";
 import { RangeSlider } from "./range-slider";
+import { TideCurveControl } from "./tide-curve-control";
 import { LiveCount } from "./week-preview";
 import {
   type Arc,
-  BAND_FIGURES,
   type Part,
   RANGES,
   type Range,
   type RangeKey,
+  type TideAsk,
+  asksOfTide,
   durationWords,
   isSetRange,
   rangeAfter,
+  rangeWords,
   sliderEnds,
   thumbsOf,
   tideWords,
@@ -238,52 +239,148 @@ function GroupName({ children }: { children: string }) {
 function TideControls({ writing, index }: { writing: Writing; index: number }) {
   const { space } = useTheme();
   const ask = tideAt(writing.criteria, index);
-  // A height and a way, from before the cycle: the cycle takes their place once it is chosen.
+  const { tideScale } = writing;
+  // Legacy cycle/coefficient criteria from before water-height & marnage: replaced once chosen.
   const before =
-    isSetRange(ask.tideHeightMeters) || ask.tideTrend !== undefined
-      ? tideWords({ tideHeightMeters: ask.tideHeightMeters, tideTrend: ask.tideTrend })
+    (ask.tideCycle?.length ?? 0) > 0 || (ask.tideCoefficients?.length ?? 0) > 0
+      ? tideWords({ tideCycle: ask.tideCycle, tideCoefficients: ask.tideCoefficients })
       : undefined;
-  const choose = (next: {
-    tideCycle?: TideSegment[];
-    tideCoefficients?: (typeof COEFFICIENT_BANDS)[number][];
-  }) =>
-    writing.setValue("tide", index, {
-      tideCycle: ask.tideCycle,
-      tideCoefficients: ask.tideCoefficients,
+  const choose = (
+    next: Pick<TideAsk, "tideHeightMeters" | "tideRangeMeters" | "tideTrend">,
+    moving = false,
+  ) => {
+    const merged: TideAsk = {
+      tideHeightMeters: ask.tideHeightMeters,
+      tideRangeMeters: ask.tideRangeMeters,
+      tideTrend: ask.tideTrend,
       ...next,
-    });
+    };
+    writing.setValue("tide", index, asksOfTide(merged) ? merged : undefined, moving);
+  };
+
+  const rangeScale = RANGES.tideRangeMeters;
+  const usualRange: [number, number] = [
+    rangeScale.shown(tideScale.minRange),
+    rangeScale.shown(tideScale.maxRange),
+  ];
+  const rangeEnds = sliderEnds("tideRangeMeters", ask.tideRangeMeters, usualRange);
+  const rangeThumbs = thumbsOf("tideRangeMeters", ask.tideRangeMeters, rangeEnds);
+  const rangeStep = Math.max(
+    rangeScale.step,
+    heightIn(tideScale.step) >= 0.5 ? 0.5 : rangeScale.step,
+  );
+  const coefFrom = tideScale.hasCoefficients ? tideScale.coefAt(metersFrom(rangeThumbs[0])) : null;
+  const coefTo = tideScale.hasCoefficients ? tideScale.coefAt(metersFrom(rangeThumbs[1])) : null;
+
+  const toggleTrend = (way: "rising" | "falling") =>
+    choose({ tideTrend: ask.tideTrend === way ? undefined : way });
+
   return (
     <>
-      <CycleDial value={ask.tideCycle ?? []} onChange={(tideCycle) => choose({ tideCycle })} />
+      <TideCurveControl
+        scale={tideScale}
+        value={ask.tideHeightMeters}
+        onChange={(tideHeightMeters, moving) => choose({ tideHeightMeters }, moving)}
+      />
       {before ? (
         <Text size="xs" tone="muted">
           {m.alert_tide_before({ words: before })}
         </Text>
       ) : null}
-      {writing.hasCoefficients ? (
-        <View style={{ gap: space.xxs }}>
-          <GroupName>{m.alert_label_coefficient()}</GroupName>
-          <ToggleGroup label={m.alert_label_coefficient()}>
-            {COEFFICIENT_BANDS.map((band) => {
-              const on = ask.tideCoefficients?.includes(band) ?? false;
-              return (
-                <Toggle
-                  key={band}
-                  label={BAND_FIGURES[band]}
-                  pressed={on}
-                  onPress={() =>
-                    choose({
-                      tideCoefficients: COEFFICIENT_BANDS.filter((one) =>
-                        one === band ? !on : (ask.tideCoefficients ?? []).includes(one),
-                      ),
-                    })
-                  }
-                />
-              );
-            })}
-          </ToggleGroup>
+      <View style={{ gap: space.xxs }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: space.xs,
+          }}
+        >
+          <GroupName>{m.alert_label_tide_range()}</GroupName>
+          <Text size="xs" weight="medium" numeric>
+            {isSetRange(ask.tideRangeMeters)
+              ? rangeWords("tideRangeMeters", ask.tideRangeMeters)
+              : m.alert_tide_range_any()}
+          </Text>
         </View>
-      ) : null}
+        <RangeSlider
+          leastLabel={m.alert_slider_least({ label: m.alert_label_tide_range() })}
+          mostLabel={m.alert_slider_most({ label: m.alert_label_tide_range() })}
+          values={rangeThumbs}
+          min={rangeEnds[0]}
+          max={rangeEnds[1]}
+          step={rangeStep}
+          ends={false}
+          format={(shown) => rangeScale.unit(formatNumber(shown, rangeScale.digits))}
+          onChange={(next) =>
+            choose(
+              {
+                tideRangeMeters: rangeAfter(
+                  "tideRangeMeters",
+                  ask.tideRangeMeters,
+                  rangeThumbs,
+                  next,
+                  rangeEnds,
+                ),
+              },
+              true,
+            )
+          }
+        />
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: space.xs,
+          }}
+        >
+          <Text size="xs" tone="muted" numeric dense>
+            {rangeScale.unit(formatNumber(rangeEnds[0], rangeScale.digits))}
+          </Text>
+          {coefFrom !== null && coefTo !== null ? (
+            <Text size="xxs" tone="muted" numeric dense>
+              {m.alert_tide_coef_approx({ from: String(coefFrom), to: String(coefTo) })}
+            </Text>
+          ) : null}
+          <Text size="xs" tone="muted" numeric dense>
+            {rangeScale.unit(formatNumber(rangeEnds[1], rangeScale.digits))}
+          </Text>
+        </View>
+      </View>
+      <View style={{ gap: space.xxs }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: space.xs,
+          }}
+        >
+          <GroupName>{m.alert_tide_direction()}</GroupName>
+          <Text size="xs" tone="muted">
+            {ask.tideTrend === "rising"
+              ? m.alert_trend_rising()
+              : ask.tideTrend === "falling"
+                ? m.alert_trend_falling()
+                : m.alert_tide_direction_any()}
+          </Text>
+        </View>
+        <ToggleGroup label={m.alert_tide_direction()}>
+          <Toggle
+            label={`↑ ${m.alert_trend_rising()}`}
+            pressed={ask.tideTrend === "rising"}
+            onPress={() => toggleTrend("rising")}
+          />
+          <Toggle
+            label={`↓ ${m.alert_trend_falling()}`}
+            pressed={ask.tideTrend === "falling"}
+            onPress={() => toggleTrend("falling")}
+          />
+        </ToggleGroup>
+      </View>
     </>
   );
 }

@@ -46,9 +46,15 @@ const ranges = {
   primarySwellHeightMeters: range(0, 30),
   windSpeedMetersPerSecond: range(0, 120),
   tideHeightMeters: range(-5, 20),
+  tideRangeMeters: range(0, 25),
 };
 const tideAskSchema = z.strictObject({
-  tideHeightMeters: ranges.tideHeightMeters.optional(),
+  tideHeightMeters: ranges.tideHeightMeters
+    .describe("Water height above chart datum, in metres.")
+    .optional(),
+  tideRangeMeters: ranges.tideRangeMeters
+    .describe("Tidal range (marnage) of the tide under way, in metres between low and high water.")
+    .optional(),
   tideTrend: z.enum(["rising", "falling"]).optional(),
   tideCycle: setOf(TIDE_CYCLE)
     .describe(
@@ -103,6 +109,7 @@ export const CRITERIA_KEYS = [
   "windSpeedMetersPerSecond",
   "windDirectionDegrees",
   "tideHeightMeters",
+  "tideRangeMeters",
   "tideTrend",
   "tideCycle",
   "tideCoefficients",
@@ -113,6 +120,7 @@ export type Criterion = (typeof CRITERIA_KEYS)[number];
 export type Part = keyof CriteriaAlternatives;
 export const TIDE_KEYS = [
   "tideHeightMeters",
+  "tideRangeMeters",
   "tideTrend",
   "tideCycle",
   "tideCoefficients",
@@ -211,6 +219,9 @@ export type HourConditions = {
   windSpeedMetersPerSecond: number | null;
   windDirectionDegrees: number | null;
   tideHeightMeters: number | null;
+  // The tidal range (marnage) of the tide under way, in metres between the turn before and the
+  // turn after. Null without both turns.
+  tideRangeMeters?: number | null;
   tideTrend: "rising" | "falling" | null;
   // The part of the tide's cycle, and the coefficient of the nearest high water, on a coast
   // whose tables print one: null elsewhere.
@@ -254,6 +265,9 @@ function unmetTide(hour: HourConditions, ask: TideAsk): Criterion[] {
   const unmet: Criterion[] = [];
   if (ask.tideHeightMeters && !isInRange(hour.tideHeightMeters, ask.tideHeightMeters)) {
     unmet.push("tideHeightMeters");
+  }
+  if (ask.tideRangeMeters && !isInRange(hour.tideRangeMeters ?? null, ask.tideRangeMeters)) {
+    unmet.push("tideRangeMeters");
   }
   if (ask.tideTrend && hour.tideTrend !== ask.tideTrend) unmet.push("tideTrend");
   if (ask.tideCycle && (hour.tideSegment === null || !ask.tideCycle.includes(hour.tideSegment))) {
@@ -325,6 +339,20 @@ export function tideSegmentAt(
   const stage =
     TIDE_STAGES[Math.min(TIDE_STAGES.length - 1, Math.floor(part * TIDE_STAGES.length))]!;
   return segmentOf(stage, next.type === "high" ? "rising" : "falling");
+}
+
+/**
+ * The tidal range (marnage) of the tide under way at a moment, in metres between the turn before
+ * it and the turn after it. Null without both turns or when they stand at the same height.
+ */
+export function tideRangeAt(time: Date, extremes: readonly TideExtreme[]): number | null {
+  const at = time.getTime();
+  const nextIndex = extremes.findIndex((one) => one.time.getTime() > at);
+  if (nextIndex < 1) return null;
+  const next = extremes[nextIndex]!;
+  const previous = extremes[nextIndex - 1]!;
+  const range = Math.abs(next.heightMeters - previous.heightMeters);
+  return range > 0 ? Math.round(range * 100) / 100 : null;
 }
 
 /** The coefficient of the high water nearest a moment, within half a day. Null on a coast

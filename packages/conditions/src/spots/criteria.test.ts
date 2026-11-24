@@ -6,6 +6,7 @@ import {
   criteriaSchema,
   findWindows,
   isInArc,
+  tideRangeAt,
   tideSegmentAt,
   tideTrendAt,
   unmetCriteria,
@@ -23,6 +24,7 @@ const hour: HourConditions = {
   windSpeedMetersPerSecond: 3,
   windDirectionDegrees: 90,
   tideHeightMeters: 2.4,
+  tideRangeMeters: 3.0,
   tideTrend: "rising",
   tideSegment: "mid_rising",
   tideCoefficient: 85,
@@ -257,6 +259,38 @@ describe("the tide's cycle and coefficient", () => {
         extremes.map((one) => ({ ...one, coefficient: null })),
       ),
     ).toBeNull();
+  });
+
+  it("reads tidal range (marnage) from the tide under way and checks tideRangeMeters", () => {
+    expect(tideRangeAt(new Date("2026-10-08T09:00:00Z"), extremes)).toBe(3);
+    expect(tideRangeAt(new Date("2026-10-08T14:00:00Z"), extremes)).toBe(2.8);
+    expect(tideRangeAt(new Date("2026-10-08T05:00:00Z"), extremes)).toBeNull();
+
+    expect(unmetCriteria(hour, { tideRangeMeters: { min: 2, max: 3.5 } })).toEqual([]);
+    expect(unmetCriteria(hour, { tideRangeMeters: { min: 3.5 } })).toEqual(["tideRangeMeters"]);
+    expect(
+      unmetCriteria({ ...hour, tideRangeMeters: null }, { tideRangeMeters: { max: 4 } }),
+    ).toEqual(["tideRangeMeters"]);
+
+    // Coupled (water height + tidal range) alternatives via `or.tide`.
+    const coupled = {
+      tideHeightMeters: { min: 1.0, max: 2.0 },
+      tideRangeMeters: { min: 1.0, max: 2.2 },
+      or: {
+        tide: [
+          {
+            tideHeightMeters: { min: 2.0, max: 3.0 },
+            tideRangeMeters: { min: 2.5, max: 4.0 },
+            tideTrend: "rising" as const,
+          },
+        ],
+      },
+    };
+    expect(unmetCriteria(hour, coupled)).toEqual([]);
+    expect(unmetCriteria({ ...hour, tideTrend: "falling" }, coupled)).toEqual([
+      "tideHeightMeters",
+      "tideRangeMeters",
+    ]);
   });
 });
 

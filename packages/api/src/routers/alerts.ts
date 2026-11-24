@@ -758,6 +758,7 @@ export const alertsRouter = {
                 windSpeedMetersPerSecond: z.number().nullable(),
                 windDirectionDegrees: z.number().nullable(),
                 tideHeightMeters: z.number().nullable(),
+                tideRangeMeters: z.number().nullable().optional(),
                 tideTrend: z.enum(["rising", "falling"]).nullable(),
                 // The part of the tide's cycle, and the coefficient of the nearest high water
                 // where the coast's tables print one.

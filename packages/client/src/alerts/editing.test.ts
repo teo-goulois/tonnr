@@ -111,8 +111,22 @@ describe("how long the tide asked lasts", () => {
     expect(lasts!).toBeLessThan(4 * 60);
   });
 
-  it("is nothing without a part of the cycle, or without a curve", () => {
+  it("measures water-height and trend runs over the curve", () => {
+    const lasts = tideLastsOf(
+      [{ tideHeightMeters: { min: 1.0, max: 3.0 }, tideTrend: "rising" }],
+      tide,
+      extremes,
+    );
+
+    expect(lasts).not.toBeNull();
+    expect(lasts! % 15).toBe(0);
+    expect(lasts!).toBeGreaterThanOrEqual(60);
+    expect(lasts!).toBeLessThanOrEqual(180);
+  });
+
+  it("is nothing without a part of the cycle or height/trend, or without a curve", () => {
     expect(tideLastsOf([{ tideCoefficients: ["big"] }], tide, extremes)).toBeNull();
+    expect(tideLastsOf([{ tideRangeMeters: { min: 2, max: 4 } }], tide, extremes)).toBeNull();
     expect(tideLastsOf([{ tideCycle: ["high"] }], tide.slice(0, 1), extremes)).toBeNull();
   });
 
@@ -204,5 +218,31 @@ describe("what the week is said in", () => {
         write,
       ),
     ).toEqual(["1.2 m → 1.6 m", "11 s", "high", "coef 95"]);
+
+    const heights = [1.4, 1.8, 2.2, 2.6];
+    const heightPiece = {
+      ...piece,
+      hours: piece.hours.map((one, idx) => ({
+        ...one,
+        tideHeightMeters: heights[idx]!,
+        tideRangeMeters: 3.1,
+      })),
+    };
+    expect(
+      pieceFigures(
+        heightPiece,
+        {
+          waves: false,
+          period: false,
+          swell: false,
+          wind: false,
+          tide: false,
+          tideHeight: true,
+          tideRange: true,
+          coefficient: false,
+        },
+        { ...write, tideRange: (meters: number) => `range ${meters} m` },
+      ),
+    ).toEqual(["1.8 m → 2.2 m", "range 3.1 m"]);
   });
 });

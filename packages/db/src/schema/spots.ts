@@ -37,11 +37,13 @@ export type SpotCriteria = {
   primarySwellDirectionDegrees?: Arc;
   windSpeedMetersPerSecond?: Range;
   windDirectionDegrees?: Arc;
-  // Asked by alerts written before 2026-10-19, which the editor no longer offers: the parts of
-  // the cycle say the tide better, since a height means another stage on another day.
+  // How high the water stands above chart datum, the tidal range (marnage) of the tide under way,
+  // and whether the tide is rising or falling: decision 031, "The tide".
   tideHeightMeters?: Range;
+  tideRangeMeters?: Range;
   tideTrend?: "rising" | "falling";
-  // The parts of the tide's cycle, and how strong the tide is: decision 031, "The tide".
+  // Asked by alerts written with the cycle and coefficient before 2026-11-24: still judged as
+  // before, and replaced once water height, tidal range or trend is chosen.
   tideCycle?: TideSegment[];
   tideCoefficients?: CoefficientBand[];
   // Other values of a part, any of which will do as well as the one above: waves of 1 to 2 m
@@ -52,7 +54,7 @@ export type SpotCriteria = {
 /** What an alert asks of the tide: one value of its part. */
 export type TideAsk = Pick<
   SpotCriteria,
-  "tideHeightMeters" | "tideTrend" | "tideCycle" | "tideCoefficients"
+  "tideHeightMeters" | "tideRangeMeters" | "tideTrend" | "tideCycle" | "tideCoefficients"
 >;
 
 /** The other values of each part of an alert's conditions. */

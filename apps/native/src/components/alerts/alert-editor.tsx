@@ -312,6 +312,7 @@ export function AlertEditor({
       hourNow,
       tide: tide.tide,
       extremes: tide.extremes,
+      tideScale: tide.tideScale,
       hasTide: tide.hasTide,
       hasCoefficients: tide.hasCoefficients,
       tideLasts,

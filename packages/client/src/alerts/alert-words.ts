@@ -25,7 +25,7 @@ export type { Part };
 /** What an alert asks of the tide: one value of its part. */
 export type TideAsk = Pick<
   AlertCriteria,
-  "tideHeightMeters" | "tideTrend" | "tideCycle" | "tideCoefficients"
+  "tideHeightMeters" | "tideRangeMeters" | "tideTrend" | "tideCycle" | "tideCoefficients"
 >;
 // The first three are the whole sea, with the period of its peak. The swell apart from the wind
 // sea is `primarySwellHeightMeters` and `primarySwellDirectionDegrees`: decision 038.
@@ -34,7 +34,8 @@ export type RangeKey =
   | "wavePeakPeriodSeconds"
   | "primarySwellHeightMeters"
   | "windSpeedMetersPerSecond"
-  | "tideHeightMeters";
+  | "tideHeightMeters"
+  | "tideRangeMeters";
 export type ArcKey =
   | "waveDirectionDegrees"
   | "primarySwellDirectionDegrees"
@@ -79,6 +80,7 @@ export type AlertMessages = {
   alert_label_wind_speed: () => string;
   alert_label_wind_from: () => string;
   alert_label_tide_height: () => string;
+  alert_label_tide_range: () => string;
   alert_label_tide_trend: () => string;
   alert_label_tide: () => string;
   alert_label_coefficient: () => string;
@@ -95,6 +97,7 @@ export type AlertMessages = {
   alert_tide_run: (inputs: { from: string; to: string }) => string;
   alert_tide_coefficient: (inputs: { bands: string }) => string;
   alert_tide_at: (inputs: { range: string }) => string;
+  alert_tide_range: (inputs: { range: string }) => string;
   alert_trend_rising: () => string;
   alert_trend_falling: () => string;
   alert_or: () => string;
@@ -218,6 +221,24 @@ export function alertWords({
       floor: -5,
       ceiling: 20,
     },
+    tideRangeMeters: {
+      label: m.alert_label_tide_range,
+      // Tidal range (marnage) in metres, shown in the reader's height unit.
+      unit: (value) => `${value} ${heightUnit()}`,
+      least: 0,
+      get most() {
+        return Math.round(heightIn(6));
+      },
+      get step() {
+        return units().height === "ft" ? 0.5 : 0.1;
+      },
+      digits: 1,
+      shown: (kept) =>
+        units().height === "ft" ? Math.round(heightIn(kept) * 2) / 2 : Math.round(kept * 10) / 10,
+      kept: (shown) => Math.round(metersFrom(shown) * 100) / 100,
+      floor: 0,
+      ceiling: 25,
+    },
   };
 
   const CRITERION_LABELS: Record<CriterionKey, () => string> = {
@@ -229,6 +250,7 @@ export function alertWords({
     windSpeedMetersPerSecond: m.alert_label_wind_speed,
     windDirectionDegrees: m.alert_label_wind_from,
     tideHeightMeters: m.alert_label_tide_height,
+    tideRangeMeters: m.alert_label_tide_range,
     tideTrend: m.alert_label_tide_trend,
     tideCycle: m.alert_label_tide,
     tideCoefficients: m.alert_label_coefficient,
@@ -296,8 +318,8 @@ export function alertWords({
   }
 
   /**
-   * What an ask of the tide says, in words: the parts of its cycle and its coefficient, or the
-   * height and the way of an alert written before the cycle. Empty when it asks nothing.
+   * What an ask of the tide says, in words: the water height, the way it goes and the tidal range
+   * (marnage), or the cycle and coefficient of an older alert. Empty when it asks nothing.
    */
   function tideWords(ask: TideAsk) {
     const trend =
@@ -313,6 +335,9 @@ export function alertWords({
         ? m.alert_tide_at({ range: rangeWords("tideHeightMeters", ask.tideHeightMeters) })
         : undefined,
       trend,
+      isSetRange(ask.tideRangeMeters)
+        ? m.alert_tide_range({ range: rangeWords("tideRangeMeters", ask.tideRangeMeters) })
+        : undefined,
     ]
       .filter(Boolean)
       .join(", ");
@@ -424,17 +449,23 @@ export function alertWords({
   function loosened(criteria: AlertCriteria, key: CriterionKey): AlertCriteria {
     if ((TIDE_KEYS as readonly string[]).includes(key)) {
       const asks = [tideOf(criteria), ...(criteria.or?.tide ?? [])];
-      // A height is widened as a range is, and a way of the tide let go of, in every ask of the
-      // tide. The parts of the cycle and the coefficient have no notch: the tide asks nothing more.
+      // A height or tidal range is widened as a range is, and a way of the tide let go of, in
+      // every ask of the tide. The parts of the cycle and the coefficient have no notch: the tide
+      // asks nothing more.
       const eased =
         key === "tideHeightMeters"
           ? asks.map((ask) => ({
               ...ask,
               tideHeightMeters: ask.tideHeightMeters && wider(key, ask.tideHeightMeters),
             }))
-          : key === "tideTrend"
-            ? asks.map((ask) => ({ ...ask, tideTrend: undefined }))
-            : [];
+          : key === "tideRangeMeters"
+            ? asks.map((ask) => ({
+                ...ask,
+                tideRangeMeters: ask.tideRangeMeters && wider(key, ask.tideRangeMeters),
+              }))
+            : key === "tideTrend"
+              ? asks.map((ask) => ({ ...ask, tideTrend: undefined }))
+              : [];
       const [own = {}, ...others] = eased as TideAsk[];
       return asked({ ...withTide(criteria, own), or: { ...criteria.or, tide: others } });
     }

@@ -58,6 +58,7 @@ const WRITERS = {
   swell: (height: number) => m.alert_preview_swell({ height: formatHeight(height) }),
   wind: (speed: number) => formatWind(toKnots(speed)),
   segment: (segment: TideSegment) => SEGMENT_WORDS[segment](),
+  tideRange: (meters: number) => m.alert_week_tide_range({ value: formatHeight(meters) }),
   coefficient: (value: number) => m.alert_week_coefficient({ value: formatNumber(value, 0) }),
 };
 

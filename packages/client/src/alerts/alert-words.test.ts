@@ -525,9 +525,22 @@ describe("the tide, said", () => {
     expect(coefficientWords(["small", "medium", "big"])).toBeUndefined();
   });
 
-  it("says the cycle, the coefficient, and the height of an older alert", () => {
+  it("says the cycle, the coefficient, and the height and tidal range of the tide", () => {
     expect(tideWords({ tideCycle: ["low"], tideCoefficients: ["big"] })).toBe("low, coef > 90");
     expect(tideWords({ tideTrend: "rising" })).toBe("rising");
+    expect(
+      tideWords({
+        tideHeightMeters: { min: 1.1, max: 2.6 },
+        tideTrend: "rising",
+        tideRangeMeters: { min: 1.5, max: 3.4 },
+      }),
+    ).toBe("1.1–2.6 m, rising, range 1.5–3.4 m");
+  });
+
+  it("loosens tidal range by two tenths on each set end", () => {
+    expect(loosened({ tideRangeMeters: { min: 1.5, max: 3.4 } }, "tideRangeMeters")).toEqual({
+      tideRangeMeters: { min: 1.3, max: 3.6 },
+    });
   });
 });
 
