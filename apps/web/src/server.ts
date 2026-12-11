@@ -1,19 +1,19 @@
 import handler from "@tanstack/react-start/server-entry";
 
-import { LEARN_ROOT } from "./lib/learn";
 import { fetchHubs, fetchListed } from "./lib/pages-api";
 import {
   CLOSED_HEADER,
   RETRY_AFTER_SECONDS,
-  SPOTS_ROOT,
+  cacheKey,
+  cacheSeconds,
   isPublicAddress,
-  isSitemapPath,
   searchEngineFile,
 } from "./lib/public-pages";
 import { permanentWhenSamePage } from "./lib/redirects";
 import { wellKnownFile } from "./lib/well-known";
-import { locales, localizeHref } from "./paraglide/runtime.js";
 import { paraglideMiddleware } from "./paraglide/server.js";
+
+export { cacheSeconds };
 
 // What Cloudflare gives the Worker of a deployed stage. Nothing gives it in development.
 type Bindings = {
@@ -25,9 +25,6 @@ type Bindings = {
 };
 // What Cloudflare gives the Worker of the request: a way to finish work after the answer is sent.
 type Context = { waitUntil(promise: Promise<unknown>): void };
-
-const HOUR = 3600;
-const DAY = 24 * HOUR;
 
 export default {
   async fetch(request: Request, bindings?: Bindings, context?: Context): Promise<Response> {
@@ -42,8 +39,8 @@ export default {
     });
     if (appFile !== undefined) return appFile;
 
-    // A page of a surf break, a hub or a sitemap is served from the cache of the data center
-    // while it lasts, and rendered again after: decision 057.
+    // A public page or a sitemap is served from the cache of the data center while it lasts, and
+    // rendered again after: decision 057.
     const cached = await fromCache(request);
     if (cached !== undefined) return cached;
 
@@ -96,33 +93,20 @@ function movedHost(request: Request, bindings?: Bindings): Response | undefined 
   return Response.redirect(url.toString(), 301);
 }
 
-/**
- * How long the cache keeps an answer at this address, in seconds: a day for a sitemap, an hour
- * for a page of a surf break or a hub, or a guide (decision 060), in any language, and nothing for
- * every other address.
- * Nothing of an account is read on these pages, so nothing personal is kept: decision 057.
- */
-export function cacheSeconds(pathname: string) {
-  if (isSitemapPath(pathname)) return DAY;
-  const kept = locales.some((locale) =>
-    [SPOTS_ROOT, LEARN_ROOT].some((path) => {
-      const root = localizeHref(path, { locale });
-      return pathname === root || pathname.startsWith(`${root}/`);
-    }),
-  );
-  return kept ? HOUR : 0;
-}
-
 // Cloudflare's cache of the data center. Development has none.
 function cacheOf(): Cache | undefined {
   if (typeof caches === "undefined") return undefined;
   return (caches as unknown as { default?: Cache }).default;
 }
 
+function buildRelease(): string | undefined {
+  return import.meta.env.VITE_RELEASE;
+}
+
 async function fromCache(request: Request) {
   if (request.method !== "GET") return undefined;
   if (cacheSeconds(new URL(request.url).pathname) === 0) return undefined;
-  return cacheOf()?.match(request);
+  return cacheOf()?.match(cacheKey(request, buildRelease()));
 }
 
 /**
@@ -136,7 +120,7 @@ function keep(request: Request, response: Response, context?: Context) {
   response.headers.set("Cache-Control", `public, max-age=600, s-maxage=${seconds}`);
   const cache = cacheOf();
   if (cache) {
-    const put = cache.put(request, response.clone());
+    const put = cache.put(cacheKey(request, buildRelease()), response.clone());
     if (context) context.waitUntil(put);
   }
   return response;

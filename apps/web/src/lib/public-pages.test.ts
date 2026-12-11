@@ -5,6 +5,8 @@ import { locales } from "@/paraglide/runtime.js";
 import {
   PUBLIC_PAGES,
   type SitemapSource,
+  cacheKey,
+  cacheSeconds,
   isPublicAddress,
   isSitemapPath,
   pageAddress,
@@ -231,5 +233,74 @@ describe("searchEngineFile", () => {
     expect(await answer("/sources", true)).toBeUndefined();
     expect(await answer("/fr/sitemap.xml", true)).toBeUndefined();
     expect(await answer("/spots/spain", true)).toBeUndefined();
+  });
+});
+
+describe("cacheSeconds", () => {
+  it("keeps sitemaps a day and every public page an hour, in every language", () => {
+    for (const path of ["/sitemap.xml", "/sitemap-pages.xml", "/sitemap-spots-0.xml"]) {
+      expect(cacheSeconds(path)).toBe(86_400);
+    }
+    for (const path of [
+      "/",
+      "/fr/",
+      "/es/",
+      "/pt/",
+      "/sources",
+      "/fr/sources",
+      "/agents",
+      "/contact",
+      "/terms",
+      "/privacy",
+      "/legal",
+      "/learn",
+      "/es/learn/beginner",
+      "/spots",
+      "/spots/spain/basque-country/mundaka",
+      "/pt/spots/portugal/leiria/nazare",
+    ]) {
+      expect(cacheSeconds(path)).toBe(3_600);
+    }
+  });
+
+  it("keeps nothing of the product, sign-in, redirects or links", () => {
+    for (const path of [
+      "/app",
+      "/fr/app",
+      "/login",
+      "/connect",
+      "/l/abc",
+      "/i/abc",
+      "/b/123",
+      "/s/123",
+      "/fr",
+      "/sources/",
+      "/robots.txt",
+    ]) {
+      expect(cacheSeconds(path)).toBe(0);
+    }
+  });
+});
+
+describe("cacheKey", () => {
+  it("drops client request headers and tags the key with the build release", () => {
+    const incoming = new Request("https://site.example/contact?topic=key", {
+      headers: {
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+        Cookie: "session=secret",
+      },
+    });
+    const key = cacheKey(incoming, "abc123");
+    expect(key.url).toBe("https://site.example/contact?topic=key&_r=abc123");
+    expect(key.method).toBe("GET");
+    expect(key.headers.get("Cache-Control")).toBeNull();
+    expect(key.headers.get("Pragma")).toBeNull();
+    expect(key.headers.get("Cookie")).toBeNull();
+  });
+
+  it("leaves the address as-is when there is no release name", () => {
+    const key = cacheKey(new Request("https://site.example/"));
+    expect(key.url).toBe("https://site.example/");
   });
 });

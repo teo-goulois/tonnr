@@ -272,6 +272,32 @@ export function isSitemapPath(pathname: string) {
   return pathname === "/sitemap.xml" || /^\/sitemap-[a-z]+(-\d+)?\.xml$/.test(pathname);
 }
 
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+
+/**
+ * How long the cache keeps an answer at this address, in seconds: a day for a sitemap, an hour
+ * for any public page (landing, guides, legal, surf breaks and hubs) in any language, and nothing
+ * for every other address.
+ * Nothing of an account is read on these pages, so nothing personal is kept: decision 057.
+ */
+export function cacheSeconds(pathname: string) {
+  if (isSitemapPath(pathname)) return DAY;
+  if (isPublicAddress(pathname)) return HOUR;
+  return 0;
+}
+
+/**
+ * The key a cached answer is stored and read under: a plain GET request for the address with no
+ * client headers, so `Cache-Control: no-cache` or cookies do not bypass the cache, tagged with
+ * the build's release name so a deployment serves fresh HTML for its new asset chunks at once.
+ */
+export function cacheKey(request: Request, release?: string) {
+  const url = new URL(request.url);
+  if (release) url.searchParams.set("_r", release);
+  return new Request(url.toString());
+}
+
 /**
  * The header a page sets when the API refused it as a visitor, for the Worker to turn the
  * answer into a 503 with `Retry-After`: the renderer itself answers a page with 200 whatever its
