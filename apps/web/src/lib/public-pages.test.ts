@@ -248,6 +248,8 @@ describe("cacheSeconds", () => {
       "/pt/",
       "/sources",
       "/fr/sources",
+      "/android",
+      "/fr/android",
       "/agents",
       "/contact",
       "/terms",

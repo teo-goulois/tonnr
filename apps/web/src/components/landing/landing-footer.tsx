@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { APP_NAME, REPOSITORY_URL } from "@repo/config/app";
-import { Badge } from "@repo/ui/components/ui/badge";
 import { buttonVariants } from "@repo/ui/components/ui/button";
 import {
   Menu,
@@ -12,6 +11,7 @@ import {
 import {
   AppsFillDuoIcon,
   ArrowRightIcon,
+  ArrowUpRightIcon,
   ChevronsUpDownIcon,
   GlobalIcon,
   HeartFillDuoIcon,
@@ -42,10 +42,14 @@ import {
 } from "./landing-parts";
 import { AUTHOR } from "./landing-story";
 
-// The apps for a phone, which are not out yet: an address put here turns its store into a link.
-const STORES: { name: string; url: string | null }[] = [
-  { name: "iPhone", url: null },
-  { name: "Android", url: null },
+// The apps for a phone: an external store address once live, or an internal route while in beta.
+type StoreEntry =
+  | { name: string; url: string; to?: undefined }
+  | { name: string; to: "/android"; url?: undefined };
+
+const STORES: readonly StoreEntry[] = [
+  { name: "iPhone", url: "https://apps.apple.com/app/id6825248552" },
+  { name: "Android", to: "/android" },
 ];
 
 const quiet =
@@ -73,7 +77,7 @@ function Links({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The apps for a phone: said to come, each store a link once its app is out. */
+/** The apps for a phone: iPhone on the App Store, and Android in closed beta. */
 function MobileApps() {
   return (
     <Card className="flex flex-wrap items-center justify-between gap-m sm:gap-l">
@@ -98,18 +102,32 @@ function MobileApps() {
       <ul className="flex flex-wrap gap-xs sm:gap-s">
         {STORES.map((store) => (
           <li key={store.name}>
-            {store.url ? (
+            {store.url !== undefined ? (
               <a
                 href={store.url}
+                target="_blank"
+                rel="noopener noreferrer"
                 className={cn(buttonVariants(), "h-10 rounded-full px-m sm:h-11 sm:px-l")}
               >
                 {store.name}
+                <ArrowUpRightIcon data-slot="icon" aria-hidden />
               </a>
             ) : (
-              <span className="edge inline-flex h-10 items-center gap-s rounded-full bg-neutral-1 pr-xs pl-m font-medium sm:h-11 sm:pr-s sm:pl-l">
+              <Link
+                to={store.to}
+                className={cn(
+                  buttonVariants({ variant: "secondary" }),
+                  "group/beta h-10 rounded-full pr-s pl-m sm:h-11 sm:pr-m sm:pl-l",
+                )}
+              >
                 {store.name}
-                <Badge>{m.landing_apps_soon()}</Badge>
-              </span>
+                <span className="text-xs text-neutral-7">{m.landing_apps_beta()}</span>
+                <ArrowRightIcon
+                  data-slot="icon"
+                  aria-hidden
+                  className="transition-[translate] duration-(--motion-duration) ease-theme group-hover/beta:translate-x-0.5 motion-reduce:transition-none"
+                />
+              </Link>
             )}
           </li>
         ))}

@@ -14,6 +14,7 @@ import type { FileRoutesByTo } from "@/routeTree.gen";
  */
 export const PUBLIC_PAGES = [
   "/",
+  "/android",
   "/sources",
   "/agents",
   "/contact",
